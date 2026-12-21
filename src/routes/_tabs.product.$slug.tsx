@@ -5,6 +5,8 @@ import { ProductDetail } from "@/components/store/ProductDetail";
 import { ProductUnavailable } from "@/components/store/ProductUnavailable";
 import { QueryErrorBoundary } from "@/components/QueryErrorBoundary";
 import { getProductSeo, type ProductSeo } from "@/lib/store-public.functions";
+import { getResolvedCheckoutRails } from "@/lib/payment-methods.functions";
+import type { ResolvedCheckoutRails } from "@/lib/payment-rails.server";
 import { fillProductSeo } from "@/lib/store/product-seo";
 import { buildProductJsonLdGraph } from "@/lib/store/product-jsonld";
 import { withDeadline } from "@/lib/ssr-deadline";
@@ -166,8 +168,34 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
       console.error("[product.$slug] seo loader degraded (PDP still mounts)", err);
       seo = SEO_DEGRADED;
     }
+    // 2026-12-22: the payment row can only appear after hydration, because the
+    // document carries no rail value at all - measured at 1.96s and 2.44s after
+    // navigation on a healthy origin, and the row's own round trip is 0.6-0.8s
+    // of that. Resolve the same rails here, through the SAME resolver the client
+    // calls with the same inputs (getResolvedCheckoutRails, domain store,
+    // product_id, quantity 1), so the document's value is the quote's value and
+    // not a second computation. This adds no price, no total and no quote - only
+    // the rail names the row already shows.
+    // Chained off the product read so a slow SEO read overlaps it. Any failure
+    // (deadline, throw) resolves null and the page renders exactly as today.
+    const railsPromise: Promise<ResolvedCheckoutRails | null> = isServer
+      ? productPromise.then((p) =>
+          p?.product?.id
+            ? withDeadline<ResolvedCheckoutRails | null, null>(
+                getResolvedCheckoutRails({
+                  data: { domain: "store", items: [{ product_id: p.product.id, quantity: 1 }] },
+                }).catch(() => null),
+                1_200,
+                null,
+                "product.$slug rails",
+              )
+            : null,
+        )
+      : Promise.resolve(null);
+
     const product = await productPromise;
-    return { seo, product };
+    const initialRails = await railsPromise;
+    return { seo, product, initialRails };
   },
   head: ({ params, loaderData }) => {
     const url = `https://ilwirsports.app/product/${params.slug}`;
@@ -375,6 +403,7 @@ function ProductRoute() {
   const { slug } = Route.useParams();
   const seo = loaderData?.seo;
   const initialProduct = loaderData?.product ?? null;
+  const initialRails = (loaderData as { initialRails?: ResolvedCheckoutRails | null } | undefined)?.initialRails ?? null;
   return (
     <FeatureGate feature="store">
       {!seo ? (
@@ -385,7 +414,7 @@ function ProductRoute() {
         // DEV builds so the exact throw is diagnosable, and the boundary
         // reports the stack — customers never see internal error text.
         <QueryErrorBoundary fallback={(reset, error) => <ProductErrorCard reset={reset} error={error} />}>
-          <ProductDetail slug={slug} source="live" mode="real" initialProduct={initialProduct} />
+          <ProductDetail slug={slug} source="live" mode="real" initialProduct={initialProduct} initialRails={initialRails} />
         </QueryErrorBoundary>
       )}
     </FeatureGate>
