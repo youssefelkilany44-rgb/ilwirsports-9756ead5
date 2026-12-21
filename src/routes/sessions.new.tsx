@@ -1205,20 +1205,30 @@ function NewSessionEditor() {
     }
   }
 
+  /**
+   * Why this step cannot advance yet, in the words the bar shows under the
+   * button. One source for the reason, so the toast and the bar cannot drift,
+   * and the button can be disabled WITH its reason instead of looking ready
+   * and answering with a toast that disappears.
+   */
+  const stepBlocker = (s: number): string | null => {
+    if (canAdvance(s)) return null;
+    return s === 0
+      ? !form.sport_id
+        ? t("sessions.create.step.err.sport")
+        : !form.start_at || !form.end_at || new Date(form.end_at).getTime() <= new Date(form.start_at).getTime()
+          ? t("sessions.create.step.err.time")
+          : t("sessions.create.step.err.venue")
+      : s === 1
+        ? t("sessions.create.step.err.format")
+        : s === 2
+          ? t("sessions.create.step.err.qr")
+          : t("sessions.create.step.err.required");
+  };
+
   const next = () => {
-    if (!canAdvance(step)) {
-      const reason =
-        step === 0
-          ? !form.sport_id
-            ? t("sessions.create.step.err.sport")
-            : !form.start_at || !form.end_at || new Date(form.end_at).getTime() <= new Date(form.start_at).getTime()
-              ? t("sessions.create.step.err.time")
-              : t("sessions.create.step.err.venue")
-          : step === 1
-            ? t("sessions.create.step.err.format")
-            : step === 2
-              ? t("sessions.create.step.err.qr")
-              : t("sessions.create.step.err.required");
+    const reason = stepBlocker(step);
+    if (reason) {
       toast.error(reason);
       return;
     }
@@ -1280,7 +1290,7 @@ function NewSessionEditor() {
   }, [step, router]);
 
   return (
-    <div data-session-create-wizard className="relative min-h-screen overflow-hidden bg-background pb-[calc(env(safe-area-inset-bottom)+var(--bottom-nav-h)+7.5rem)]">
+    <div data-session-create-wizard className="relative min-h-screen overflow-hidden bg-background pb-[calc(env(safe-area-inset-bottom)+var(--bottom-nav-h)+var(--kb-inset,0px)+7.5rem)]">
       <Outlet />
       {/* Ambient atmosphere */}
       <div
@@ -1619,6 +1629,15 @@ function NewSessionEditor() {
 
       {/* Sticky bottom action bar */}
       <StickyActionBar data-create-session-next-bar innerClassName="flex-wrap">
+        {/* Never a silent disabled button: the reason sits above it, always visible. */}
+        {stepBlocker(step) && (
+          <p
+            data-testid="session-create-next-reason"
+            className="basis-full text-[11px] font-semibold leading-snug text-amber-200"
+          >
+            {stepBlocker(step)}
+          </p>
+        )}
         {createRefusal && (
           <div
             role="alert"
@@ -1665,6 +1684,7 @@ function NewSessionEditor() {
             variant="primary"
             size="lg"
             onClick={onNext}
+            disabled={!!stepBlocker(step)}
             className="flex-[2]"
           >
             {t("sessions.create.nav.next")} <ArrowRight className="h-4 w-4" />
@@ -1743,7 +1763,7 @@ function BasicsStep({
             <span
               role="status"
               aria-live="polite"
-              className="inline-flex items-center gap-1 rounded-full border border-sky-400/30 bg-sky-400/10 px-2.5 py-1 text-[10px] font-semibold text-[var(--ink-step)]"
+              className="inline-flex items-center gap-1 text-[10px] font-semibold text-mist"
             >
               <Sparkles aria-hidden className="h-3 w-3" />
               {t("sessions.create.title.autoNote")}
@@ -1822,7 +1842,7 @@ function BasicsStep({
                 </motion.span>
                 <span
                   className={cn(
-                    "relative text-center text-[10px] font-bold uppercase tracking-[0.12em] leading-tight",
+                    "relative min-w-0 max-w-full text-center text-[9.5px] font-bold uppercase tracking-[0.05em] leading-tight [overflow-wrap:anywhere]",
                     active ? "text-pearl" : "text-mist",
                   )}
                 >

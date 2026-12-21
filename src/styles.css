@@ -2007,9 +2007,20 @@ html.light .ilwir-crystal-subcard-done {
    comes from visualViewport or Capacitor Keyboard; :focus covers browsers
    where the visualViewport event arrives after the focus event. */
 @media (max-width: 640px) {
-  html[data-kb-open="true"] [data-create-session-next-bar],
-  [data-session-create-wizard]:has(input:focus, textarea:focus, select:focus) [data-create-session-next-bar] {
-    display: none;
+  /* Spec 033 replacement. The old rule hid the wizard Next bar whenever the
+     keyboard was open OR any field in the wizard had focus, which is most of
+     step 1 on a phone: the primary action vanished exactly while someone was
+     typing, and stayed gone after the keyboard closed until they tapped out of
+     the field. A primary action that disappears is indistinguishable from a
+     broken page, and nothing on screen said why.
+
+     The bar now always renders. It lifts with the keyboard through --kb-inset
+     (useKeyboardInset, mounted in __root), and the wizard reserves room for it
+     so a focused field scrolls clear of the bar instead of hiding behind it. */
+  [data-session-create-wizard] {
+    scroll-padding-bottom: calc(
+      var(--action-bar-offset, 0px) + var(--kb-inset, 0px) + 6rem
+    );
   }
 }
 
