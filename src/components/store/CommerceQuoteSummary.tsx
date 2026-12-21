@@ -75,7 +75,11 @@ export function CommerceQuoteSummary({
       {!hideShipping && quote.shipping_region && (
         <div className="flex justify-between gap-4">
           <dt>{t("cart.shipping")}</dt>
-          <dd className="shrink-0 tabular-nums notranslate" translate="no">{money(quote.payable_shipping_cents)}</dd>
+          <dd className="shrink-0 text-right tabular-nums notranslate" translate="no">
+            {quote.payable_shipping_cents === 0 && quote.shipping_region === "MY"
+              ? "Free delivery within Malaysia"
+              : money(quote.payable_shipping_cents)}
+          </dd>
         </div>
       )}
       {hideShipping && quote.shipping_region && (
