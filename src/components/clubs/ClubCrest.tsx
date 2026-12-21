@@ -12,25 +12,20 @@
  */
 import { useId } from "react";
 import { clubCrest, crestPath } from "@/lib/club-crest";
+import { SmartImage } from "@/components/SmartImage";
 
 /**
- * A crest rendered at 40px was loading the original upload: the ilwirsports
- * crest is a 1254x1254 PNG at 2.7 MB, so on a cold cache the card showed a
- * blank disc until it decoded - which is what a guest saw while a returning
- * member, with it already cached, saw the crest.
+ * An uploaded crest goes through SmartImage, not a hand-built transform URL.
  *
- * Supabase serves a transformed copy for public storage objects, so ask for one
- * at roughly twice the render size (retina) and the same file becomes 22 KB.
- * Any other URL is passed through untouched.
+ * This component used to build its own /storage/v1/render/image/ URL to get a
+ * 1254x1254 2.7 MB upload down to ~22 KB at retina size. That rendition is a
+ * paid Supabase add-on and this tenant does not have it, so the endpoint answers
+ * 403 FeatureNotEnabled and the crest painted broken. A URL built here also
+ * bypassed the capability flag in img.ts, which is why every other image was
+ * fixed by one change and this one was not: going through SmartImage means the
+ * original object is served instead, and the day the add-on is enabled the
+ * renditions come back with no second change here.
  */
-export function crestSrc(url: string, size: number): string {
-  const marker = "/storage/v1/object/public/";
-  if (!url.includes(marker)) return url;
-  const px = Math.min(256, Math.max(48, Math.round(size * 2)));
-  const [base] = url.split("?");
-  return `${base.replace(marker, "/storage/v1/render/image/public/")}?width=${px}&height=${px}&resize=cover`;
-}
-
 type Props = {
   club: { id?: string | null; name?: string | null; logo_url?: string | null };
   /** Rendered size in px. The monogram and rim scale with it. */
@@ -47,13 +42,11 @@ export function ClubCrest({ club, size = 48, className }: Props) {
 
   if (club.logo_url) {
     return (
-      <img
-        src={crestSrc(club.logo_url, size)}
-        decoding="async"
+      <SmartImage
+        src={club.logo_url}
         alt=""
         width={size}
         height={size}
-        loading="lazy"
         className={"h-full w-full object-cover " + (className ?? "")}
       />
     );
