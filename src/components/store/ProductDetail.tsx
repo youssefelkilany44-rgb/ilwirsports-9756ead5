@@ -1,3 +1,4 @@
+import type { ResolvedCheckoutRails } from "@/lib/payment-rails.server";
 import { resolveProductMedia } from "@/lib/store/product-media-resolver";
 // Single source of truth for the storefront — rendered live (public) and preview (admin).
 // Never fork. ST-2: spin viewer + obsidian/gold/emerald luxury layout.
@@ -89,6 +90,8 @@ export interface ProductDetailProps {
   mode: StorefrontMode;
   /** Server-rendered first paint handed over by the route loader. */
   initialProduct?: StorefrontProductData | null;
+  /** Rails the server resolved for this product on this request (first paint). */
+  initialRails?: ResolvedCheckoutRails | null;
 }
 
 /** T031 — one labelled input in the free-claim panel (module scope: stable identity). */
@@ -444,13 +447,13 @@ export function ProductPaymentChips({
   );
 }
 
-export function ProductDetail({ slug, source, mode, initialProduct }: ProductDetailProps) {
+export function ProductDetail({ slug, source, mode, initialProduct, initialRails }: ProductDetailProps) {
   const { user, authConfirmed, actorRevision } = useAuth();
   return <ProductDetailForActor key={`${authConfirmed ? user?.id ?? "guest" : "pending"}:${actorRevision}`}
-    slug={slug} source={source} mode={mode} initialProduct={initialProduct} />;
+    slug={slug} source={source} mode={mode} initialProduct={initialProduct} initialRails={initialRails} />;
 }
 
-function ProductDetailForActor({ slug, source, mode, initialProduct }: ProductDetailProps) {
+function ProductDetailForActor({ slug, source, mode, initialProduct, initialRails }: ProductDetailProps) {
   const { t, locale } = useI18n();
   const { data, isLoading, isError, error, refetch, isFetching } = useStorefrontProduct(source, slug, initialProduct);
   const earlyAccessPromoEnabled = useFeatureFlag("store_early_access_promo").enabled;
@@ -480,9 +483,23 @@ function ProductDetailForActor({ slug, source, mode, initialProduct }: ProductDe
     refetchOnReconnect: true,
     refetchInterval: false,
   });
-  const productRails = productRailsQuery.isFetching || productRailsQuery.isError
+  // The document's rails are the value for this page load: shown from the first
+  // paint and kept while the client's own read is in flight, so the row never
+  // blanks at hydration. Once that read lands, it governs exactly as before -
+  // including the fail-closed blank while a later refetch is running.
+  //
+  // Disagreement rule: the client's read is the same resolver with the same
+  // inputs, so agreement is the normal case and nothing on screen moves. If the
+  // two DO disagree, the newer read wins and the row repaints, because a rail
+  // the authority has withdrawn must not stay on screen - that is the only case
+  // in which the rendered rails may change under a buyer, and it is the
+  // fail-closed rule, not a second computation.
+  const ssrRails = useRef<ResolvedCheckoutRails | null>(initialRails ?? null);
+  const productRails = productRailsQuery.isError
     ? undefined
-    : productRailsQuery.data;
+    : productRailsQuery.isSuccess
+      ? (productRailsQuery.isFetching ? undefined : productRailsQuery.data)
+      : (ssrRails.current ?? undefined);
   const getStoreContact = useServerFn(getStoreWhatsappNumber);
   const storeContact = useQuery({
     queryKey: ["store-whatsapp-number"],
@@ -2181,7 +2198,7 @@ function ProductDetailForActor({ slug, source, mode, initialProduct }: ProductDe
             <ProductPaymentChips
               product={product}
               resolved={productRails}
-              isChecking={productRailsQuery.isFetching || rails.isLoading || rails.isRefreshing}
+              isChecking={!productRails && (productRailsQuery.isFetching || rails.isLoading || rails.isRefreshing)}
               isPaused={rails.isPaused}
               isError={productRailsQuery.isError || rails.isError}
               onRetry={() => { void productRailsQuery.refetch(); void rails.refetch(); }}
@@ -2320,7 +2337,7 @@ function ProductDetailForActor({ slug, source, mode, initialProduct }: ProductDe
             <ProductPaymentChips
               product={product}
               resolved={productRails}
-              isChecking={productRailsQuery.isFetching || rails.isLoading || rails.isRefreshing}
+              isChecking={!productRails && (productRailsQuery.isFetching || rails.isLoading || rails.isRefreshing)}
               isPaused={rails.isPaused}
               isError={productRailsQuery.isError || rails.isError}
               onRetry={() => { void productRailsQuery.refetch(); void rails.refetch(); }}
