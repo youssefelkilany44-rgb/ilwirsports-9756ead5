@@ -1,10 +1,5 @@
-import { forwardRef, memo, useRef, useState } from "react";
-import {
-  imgProps,
-  type ImgPropsOptions,
-  areSupabaseImageTransformsDisabled,
-  disableSupabaseImageTransforms,
-} from "@/lib/img";
+import { forwardRef, memo, useRef } from "react";
+import { imgProps, type ImgPropsOptions } from "@/lib/img";
 import { logImageLoad } from "@/lib/perf";
 import { isGalleryMediaUrl, useGalleryUrl } from "@/lib/gallery-url";
 
@@ -55,9 +50,6 @@ const SmartImageInner = forwardRef<HTMLImageElement, Props>(function SmartImageI
   ref,
 ) {
   const tRef = useRef<number>(typeof performance !== "undefined" ? performance.now() : 0);
-  // If this tenant cannot transform images, the first render-URL failure turns the
-  // transforms off globally and this state forces one retry against the object URL.
-  const [transformsOff, setTransformsOff] = useState(areSupabaseImageTransformsDisabled());
   // Gallery media is a private bucket — swap legacy public URLs and bare
   // storage paths for a short-lived signed URL on the fly.
   const galleryResolved = useGalleryUrl(isGalleryMediaUrl(src) ? src : null);
@@ -72,11 +64,6 @@ const SmartImageInner = forwardRef<HTMLImageElement, Props>(function SmartImageI
     fetchPriority,
   });
 
-  // No transforms available: serve the original object, unmodified.
-  if (transformsOff) {
-    props.src = effectiveSrc;
-    delete props.srcSet;
-  }
 
   return (
     <img
@@ -101,18 +88,7 @@ const SmartImageInner = forwardRef<HTMLImageElement, Props>(function SmartImageI
         }
         onLoad?.(e);
       }}
-      onError={(e) => {
-        const el = e.currentTarget as HTMLImageElement;
-        const attempted = el.currentSrc || props.src || "";
-        if (!transformsOff && attempted.includes("/render/image/")) {
-          // The endpoint answered 403 FeatureNotEnabled: stop using it and retry
-          // once against the object URL, which is the same bytes at full size.
-          disableSupabaseImageTransforms();
-          setTransformsOff(true);
-          return;
-        }
-        onError?.(e);
-      }}
+      onError={onError}
     />
   );
 });
