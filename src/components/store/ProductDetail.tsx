@@ -483,23 +483,27 @@ function ProductDetailForActor({ slug, source, mode, initialProduct, initialRail
     refetchOnReconnect: true,
     refetchInterval: false,
   });
-  // The document's rails are the value for this page load: shown from the first
-  // paint and kept while the client's own read is in flight, so the row never
-  // blanks at hydration. Once that read lands, it governs exactly as before -
-  // including the fail-closed blank while a later refetch is running.
+  // The document's rails are the value for this page load. They are shown from
+  // the first paint and kept until the client's own read has SUCCEEDED once -
+  // including while that first read is in flight and if it fails, because a
+  // failed read is not a reason to retract a value the server confirmed for this
+  // very request. Retracting it there is the show-then-withdraw this row is
+  // being fixed to stop doing.
   //
-  // Disagreement rule: the client's read is the same resolver with the same
-  // inputs, so agreement is the normal case and nothing on screen moves. If the
-  // two DO disagree, the newer read wins and the row repaints, because a rail
-  // the authority has withdrawn must not stay on screen - that is the only case
-  // in which the rendered rails may change under a buyer, and it is the
-  // fail-closed rule, not a second computation.
+  // Once the client has its own successful read, the rule is exactly today's:
+  // blank while a later refetch runs, blank on error, fail closed.
+  //
+  // Disagreement rule (the one real race in this change): the client calls the
+  // same resolver with the same inputs, so agreement is the normal case and
+  // nothing on screen moves. If the two DO disagree, the newer read wins and the
+  // row repaints, because a rail the authority has withdrawn must not stay on
+  // screen. That is the only case in which the rendered rails may change under a
+  // buyer, and it is the fail-closed rule, not a second computation.
   const ssrRails = useRef<ResolvedCheckoutRails | null>(initialRails ?? null);
-  const productRails = productRailsQuery.isError
-    ? undefined
-    : productRailsQuery.isSuccess
-      ? (productRailsQuery.isFetching ? undefined : productRailsQuery.data)
-      : (ssrRails.current ?? undefined);
+  const clientRailsResolved = productRailsQuery.dataUpdatedAt > 0;
+  const productRails = clientRailsResolved
+    ? (productRailsQuery.isFetching || productRailsQuery.isError ? undefined : productRailsQuery.data)
+    : (ssrRails.current ?? undefined);
   const getStoreContact = useServerFn(getStoreWhatsappNumber);
   const storeContact = useQuery({
     queryKey: ["store-whatsapp-number"],
@@ -2200,7 +2204,7 @@ function ProductDetailForActor({ slug, source, mode, initialProduct, initialRail
               resolved={productRails}
               isChecking={!productRails && (productRailsQuery.isFetching || rails.isLoading || rails.isRefreshing)}
               isPaused={rails.isPaused}
-              isError={productRailsQuery.isError || rails.isError}
+              isError={!productRails && (productRailsQuery.isError || rails.isError)}
               onRetry={() => { void productRailsQuery.refetch(); void rails.refetch(); }}
             />
           </div>
@@ -2339,7 +2343,7 @@ function ProductDetailForActor({ slug, source, mode, initialProduct, initialRail
               resolved={productRails}
               isChecking={!productRails && (productRailsQuery.isFetching || rails.isLoading || rails.isRefreshing)}
               isPaused={rails.isPaused}
-              isError={productRailsQuery.isError || rails.isError}
+              isError={!productRails && (productRailsQuery.isError || rails.isError)}
               onRetry={() => { void productRailsQuery.refetch(); void rails.refetch(); }}
             />
 
