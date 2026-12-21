@@ -446,7 +446,15 @@ export function Cart({ source, mode, embedded = false }: CartProps) {
     });
   }
 
-  if (isLoading || (source === "live" && authConfirmed === false)) {
+  // A bag we have not read is not an empty bag. The empty state is a claim about the shopper's own
+  // bag, so it may only render once a settled answer says empty. Signed out, the server bag cannot
+  // exist at all; that is a different state, not an empty one.
+  const bagKnown = raw !== undefined;
+  const signedOutConfirmed = source === "live" && authConfirmed === true && !actor;
+  const bagUnread = source === "live" && !bagKnown && !isError && !signedOutConfirmed;
+  const bagRechecking = bagKnown && !isError && isFetching && (raw?.items?.length ?? 0) === 0;
+
+  if (isLoading || (source === "live" && authConfirmed === false) || bagUnread || bagRechecking) {
     return (
       <div
         data-testid="cart-loading"
