@@ -16,6 +16,7 @@ export const ZH_EXTENDED_OVERRIDES: Record<string, string> = {
   "ask.pill.guides": "操作指南",
   "ask.pill.inputPlaceholder": "关于 ILWIR 随便问…",
   "ask.pill.label": "问 ILWIR",
+  "cart.shippingFreeMy": "马来西亚境内免运费",
   "ask.pill.muteVoice": "静音语音",
   "ask.pill.newMessages": "新消息",
   "ask.pill.retry": "重试",
