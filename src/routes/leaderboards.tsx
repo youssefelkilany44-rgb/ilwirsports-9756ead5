@@ -332,7 +332,7 @@ function Row({
         className="flex-1 min-w-0"
       />
       {r.can_organize && (
-        <span className="text-[10px] uppercase tracking-wider text-emerald-core/90 border border-emerald-core/40 rounded px-1.5 py-0.5 shrink-0">
+<span className="text-[10px] uppercase tracking-wider text-emerald-core/90 border border-emerald-core/40 rounded px-1.5 py-0.5 shrink-0">
           ILWIR Organizer
         </span>
       )}
