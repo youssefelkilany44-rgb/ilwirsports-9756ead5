@@ -538,7 +538,7 @@ function GuestCheckoutPage() {
   // directly is always true, which is how the first version of this line managed
   // to render nowhere at all (caught on the served page 2026-12-22 03:04).
   const deliveryNote =
-    digitalOnly || resolveShippingRegion(country) !== "MY" ? null : "Free delivery within Malaysia";
+    digitalOnly || resolveShippingRegion(country) !== "MY" ? null : t("cart.shippingFreeMy");
 
   return (
     <div className="mx-auto max-w-lg px-5 py-8">
