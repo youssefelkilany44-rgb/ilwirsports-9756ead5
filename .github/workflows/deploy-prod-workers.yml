@@ -96,7 +96,18 @@ jobs:
             # call says nothing about privileges, so it warns loudly and lets the deploy
             # continue; only a real answer can block. Never silent: the warning is on the run
             # and in the summary line below.
-            $msg = "ACL check could not run: $($_.Exception.Message). If the function is missing, apply MIGRATION-2026-12-22-security-acl-check.sql first; if this is a 401, the SUPABASE_SERVICE_ROLE_KEY secret is wrong."
+            # Print the status AND the body: a bare 401 cannot tell "no key at all"
+            # ({"message":"No API key found in request"}) from "key is not service_role"
+            # ({"code":"42501","message":"permission denied for function security_acl_check"}).
+            # Invoke-RestMethod throws the body away, so read it off the error itself.
+            $err = $_
+            $status = 0
+            $body = ""
+            try { $status = [int]$err.Exception.Response.StatusCode } catch { }
+            try { $body = $err.ErrorDetails.Message } catch { }
+            if (-not $body) { try { $body = $err.Exception.Response.Content.ReadAsStringAsync().Result } catch { } }
+            if (-not $body) { $body = "<no response body>" }
+            $msg = "ACL check could not run: HTTP $status body=$body ($($err.Exception.Message)). If the function is missing, apply MIGRATION-2026-12-22-security-acl-check.sql first."
             Write-Host "::warning title=ACL CHECK COULD NOT RUN::$msg Deploy continues WITHOUT the privilege check."
             Write-Warning $msg
             Write-Host "ACL check skipped - this deploy was NOT verified for privilege drift."
