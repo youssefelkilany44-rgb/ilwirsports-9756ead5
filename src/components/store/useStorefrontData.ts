@@ -248,6 +248,22 @@ export function normalizeLiveStorefrontHome(
   };
 }
 
+/** A secondary read must never hold a primary surface hostage. */
+function withDeadline<T>(work: Promise<T>, ms: number, fallback: () => T): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      try { resolve(fallback()); } catch (err) { reject(err); }
+    }, ms);
+    work.then(
+      (value) => { clearTimeout(timer); resolve(value); },
+      () => { clearTimeout(timer); try { resolve(fallback()); } catch (err) { reject(err); } },
+    );
+  });
+}
+
+const HOMEPAGE_CONTENT_DEADLINE_MS = 6000;
+const CATALOGUE_DEADLINE_MS = 15000;
+
 /** Same partial-failure semantics for SSR and browser reads. Catalog failures
  * still reject; unavailable homepage content never becomes an empty success. */
 export async function fetchLiveStorefrontHome(
@@ -256,17 +272,22 @@ export async function fetchLiveStorefrontHome(
   }) => Promise<unknown> = listProducts as never,
   liveContent: () => Promise<unknown> = getLiveStorefrontContent as never,
 ): Promise<StorefrontHomePayload> {
-  const contentRead = Promise.resolve()
-    .then(() => liveContent())
-    .catch(() => ({
-      sections: [],
-      collections: [],
-      content_error: { code: "homepage_unavailable", stage: "transport" },
-    }));
-  const [rows, content] = await Promise.all([
+  const degradedContent = () => ({
+    sections: [],
+    collections: [],
+    content_error: { code: "homepage_unavailable" as const, stage: "transport" as const },
+  });
+  const contentRead = withDeadline(
+    Promise.resolve().then(() => liveContent()),
+    HOMEPAGE_CONTENT_DEADLINE_MS,
+    degradedContent,
+  );
+  const catalogueRead = withDeadline(
     live({ data: { sort: "new", limit: 40 } }),
-    contentRead,
-  ]);
+    CATALOGUE_DEADLINE_MS,
+    () => { throw new Error("catalogue_unavailable"); },
+  );
+  const [rows, content] = await Promise.all([catalogueRead, contentRead]);
   return normalizeLiveStorefrontHome(rows, content);
 }
 
