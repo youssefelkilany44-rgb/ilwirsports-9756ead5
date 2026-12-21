@@ -4,7 +4,6 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useDialogA11y } from "@/lib/dialog-a11y";
 import { buildClaimShareUrl } from "@/components/store/ShareClaimCard";
-import { supabaseHeroSrcSet } from "@/components/store/ProductGallery";
 
 function Harness() {
   const [open, setOpen] = useState(false);
@@ -72,16 +71,5 @@ describe("post-claim WhatsApp share link", () => {
     expect(text).toContain(
       "https://ilwirsports.app/product/25-quranic-duas-for-kids-easy-to-master?",
     );
-  });
-});
-
-describe("hero srcset for Supabase-hosted art", () => {
-  it("builds resized render URLs and leaves other hosts alone", () => {
-    const u = "https://x.supabase.co/storage/v1/object/public/store-assets/products/a.webp";
-    const set = supabaseHeroSrcSet(u)!;
-    expect(set).toContain(
-      "/storage/v1/render/image/public/store-assets/products/a.webp?width=750&quality=75&resize=contain&v=20261205 750w",
-    );
-    expect(supabaseHeroSrcSet("https://cdn.example.com/a.webp")).toBeNull();
   });
 });

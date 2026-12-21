@@ -7,7 +7,6 @@ import { QueryErrorBoundary } from "@/components/QueryErrorBoundary";
 import { getProductSeo, type ProductSeo } from "@/lib/store-public.functions";
 import { fillProductSeo } from "@/lib/store/product-seo";
 import { buildProductJsonLdGraph } from "@/lib/store/product-jsonld";
-import { supabaseHeroSrcSet } from "@/components/store/ProductGallery";
 import { withDeadline } from "@/lib/ssr-deadline";
 import { fetchLiveStorefrontProduct, storefrontProductKey, type StorefrontProductData } from "@/components/store/useStorefrontData";
 
@@ -346,14 +345,14 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
     // it from <head> instead of after the client-side product fetch. Same
     // srcset/sizes as the gallery <img> so the browser reuses the preload.
     // Only for an image-first product (a video cover's first still is not the LCP).
-    const heroSrcSet = seo.primary_media === "image" ? supabaseHeroSrcSet(seo.image_url) : null;
-    const heroPreload = heroSrcSet && seo.image_url
+    // 2026-12-21: the preload used to carry a render-endpoint srcset. Storage
+    // transforms are not enabled on this project, so that srcset only produced
+    // 403s; the hero now preloads the stored object URL on its own.
+    const heroPreload = seo.primary_media === "image" && seo.image_url
       ? [{
           rel: "preload",
           as: "image",
           href: seo.image_url,
-          imageSrcSet: heroSrcSet,
-          imageSizes: "(max-width: 767px) 100vw, 50vw",
           fetchPriority: "high" as const,
         }]
       : [];
