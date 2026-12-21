@@ -20,17 +20,22 @@ export type RootDocumentAttributes = {
 function readCookie(header: string | null | undefined, name: string): string | null {
   if (!header) return null;
   const prefix = `${name}=`;
+  // Take the LAST match, not the first. Browsers order same-name cookies by
+  // path length, narrowest first, so a stale copy scoped to /settings arrives
+  // ahead of the path-wide copy the app writes. Reading the first match let a
+  // legacy path-scoped cookie override the visitor's choice on every load.
+  let raw: string | null = null;
   for (const part of header.split(";")) {
     const trimmed = part.trim();
     if (!trimmed.startsWith(prefix)) continue;
-    const value = trimmed.slice(prefix.length);
-    try {
-      return decodeURIComponent(value);
-    } catch {
-      return value;
-    }
+    raw = trimmed.slice(prefix.length);
   }
-  return null;
+  if (raw === null) return null;
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
 }
 
 export function getRootDocumentAttributesFromCookieHeader(
