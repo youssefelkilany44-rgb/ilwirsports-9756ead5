@@ -3030,7 +3030,14 @@ function ProductDetailForActor({ slug, source, mode, initialProduct }: ProductDe
           )}
           {!added && (
             <button
-              onClick={() => navigate({ to: cartHref as any })}
+              /* Before this, View cart only navigated: a guest who had just
+                 chosen a size lost the selection and landed on an empty bag.
+                 It now uses the same add the primary CTA uses (express = add,
+                 then the bag), so the tap either adds the line or sends them
+                 to the configurator, never to an empty cart. The sibling above
+                 keeps plain navigation: by then the line is already added, and
+                 adding again would double the quantity. */
+              onClick={(e) => addSelected(e.currentTarget, { express: true })}
               aria-label={t("store.pdp.viewCart")}
               className="order-2 ms-auto grid h-11 w-11 shrink-0 place-items-center rounded-full border border-border text-mist transition hover:text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 max-[419px]:hidden sm:order-3 sm:ms-0"
             >
