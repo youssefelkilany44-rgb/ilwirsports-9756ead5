@@ -429,7 +429,9 @@ function GuestCheckoutPage() {
     setEmail(request.email);setShippingName(request.shipping_name);setPhone(request.shipping_phone);setAddress(request.shipping_address);setCity(request.shipping_city);setPostcode(request.shipping_postcode);setCountry(request.shipping_country);
     setCart(request.items);
   };
-  const productTitle = (productQ.data as any)?.product?.title ?? "ILWIR item";
+  // A title we have not read is not "ILWIR item". Keep it null and let the two render sites
+  // show a skeleton, so the page never names a product it has not been told about.
+  const productTitle = ((productQ.data as any)?.product?.title as string | undefined)?.trim() || null;
   const firstProductImageUrl =
     ((productQ.data as any)?.product?.product_images ?? [])
       .slice()
@@ -444,7 +446,7 @@ function GuestCheckoutPage() {
       currency: activeQuote.currency,
       items: (activeQuote.lines ?? []).map((l: any) => ({
         item_id: l.product_id && l.variant_id ? `${l.product_id}:${l.variant_id}` : String(l.variant_id ?? ""),
-        item_name: String(l.product_title ?? productTitle),
+        item_name: String(l.product_title ?? productTitle ?? ""),
         price: Number(l.unit_price_cents ?? 0) / 100,
         quantity: Number(l.quantity ?? 1),
         currency: activeQuote.currency,
@@ -518,7 +520,12 @@ function GuestCheckoutPage() {
         Welcome — you're joining ILWIR
       </p>
       <h1 className="mt-2 font-display text-2xl text-pearl">
-        {isMulti ? `${cart.length} items in your cart` : `Claim your ${productTitle}`}
+        {isMulti
+          ? `${cart.length} items in your cart`
+          : productTitle
+            ? `Claim your ${productTitle}`
+            : <span className="inline-block h-[1em] w-40 animate-pulse rounded bg-pearl/20 align-middle" aria-hidden="true" />}
+        {!isMulti && !productTitle && <span className="sr-only">{t("common.loading")}</span>}
       </h1>
       <p className="mt-1 text-sm text-pearl/60">
         Your ILWIR player account is set up for you the moment you order — no password to
@@ -537,12 +544,15 @@ function GuestCheckoutPage() {
         <section aria-label={t("store.kit.summary.kit")} className="mt-5 border-y border-amber-400/20 py-4 text-sm">
           <h2 className="text-xs font-semibold uppercase text-amber-300">{t("store.kit.summary.kit")}</h2>
           <div className="mt-2 flex items-start gap-3">
-            <LuxuryMediaThumb src={firstProductImageUrl} alt={productTitle} size="md" />
+            <LuxuryMediaThumb src={firstProductImageUrl} alt={productTitle ?? ""} size="md" />
             <div className="min-w-0">
               <p className="text-pearl">
-                {guestVariant?.product_packages?.title ?? productTitle}
-                {" · "}
-                {guestVariant?.size ?? t("store.kit.summary.oneSize")}
+                {guestVariant?.product_packages?.title ?? productTitle ?? (
+                  <span className="inline-block h-[1em] w-32 animate-pulse rounded bg-pearl/20 align-middle" aria-hidden="true" />
+                )}
+                {guestVariant?.product_packages?.title || productTitle
+                  ? ` · ${guestVariant?.size ?? t("store.kit.summary.oneSize")}`
+                  : null}
               </p>
               {guestKit && <p className="mt-1 text-pearl/75">{kitSummary(guestKit.values, t)}</p>}
               <p className="mt-1 text-pearl/75">{t("store.kit.summary.quantity")} {cart[0]?.quantity ?? 1}</p>
