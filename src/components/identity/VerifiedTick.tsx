@@ -21,7 +21,7 @@ const SIZE_PX: Record<VerifiedTickSize, number> = {
 const VARIANT_STYLE: Record<VerifiedTickVariant, { color: string; title: string; ring?: string }> =
   {
     blue: {
-      color: "#1DA1F2",
+      color: "var(--emerald-core)",
       title: "Verified by ILWIR",
     },
     gold: {

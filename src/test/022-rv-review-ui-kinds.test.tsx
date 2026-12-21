@@ -46,7 +46,7 @@ describe("T181 review reviewer kinds, i18n, and ethical sign-in nudge", () => {
     expect(badge.textContent).toContain(REVIEW_I18N.en.verifiedBadge);
     const tick = screen.getByRole("img", { name: REVIEW_I18N.en.verifiedBadge });
     expect(tick).toBeTruthy();
-    expect((tick as unknown as SVGElement).style.color).toBe("#1DA1F2");
+    expect((tick as unknown as SVGElement).style.color).toBe("var(--emerald-core)");
   });
 
   it("shows the plain-text unverified tip for joined-but-unscanned members", () => {
