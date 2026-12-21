@@ -141,6 +141,29 @@ export function useRealtimePaymentMethods(
 
   useEffect(() => {
     let active = true;
+    // A page load reads the authority (the mount query) and only then
+    // subscribes. Re-reading again on the FIRST "SUBSCRIBED" of a load hides an
+    // answer the page already has: measured as a 1.75s blank in the product
+    // payment row on an idle page with no interaction (2026-12-21). The socket
+    // is still reconciled after a drop, which is when events may have been
+    // missed, so this flag records whether the channel has been down since it
+    // last reported SUBSCRIBED. A load that subscribes for the first time does
+    // not refresh; a reconnect does.
+    //
+    // Staleness stays bounded without that first read: real postgres_changes
+    // events invalidate (withdrawing a rail still blanks and updates), the
+    // query keeps refetchOnWindowFocus/refetchOnReconnect, the visibility and
+    // online listeners below refresh, and the hitpay_ready_until deadline fires
+    // its own expiry timer. Above all, checkout re-resolves the rails
+    // server-side before any payment is taken, so a stale display can never
+    // become a stale charge. Do not trade that away for speed.
+    //
+    // Known window, measured rather than assumed: a change landing between the
+    // mount read and the first SUBSCRIBED is picked up on the next
+    // reconciliation instead of immediately. On 2026-12-21 that gap was about
+    // 1-2s on a warm load - the same window in which the row used to blank - so
+    // the exposure is not new, but it is not zero.
+    let droppedSinceSubscribe = false;
     // Realtime only says "something changed" — the server projection stays the
     // single source. Writing payload.new into the cache could seed a row from a
     // different domain, which is how a memberships screen showed store rails.
@@ -189,8 +212,12 @@ export function useRealtimePaymentMethods(
         if (status === "SUBSCRIBED") {
           setIsLive(true);
           setIsReconnecting(false);
-          refresh();
+          if (droppedSinceSubscribe) {
+            droppedSinceSubscribe = false;
+            refresh();
+          }
         } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+          droppedSinceSubscribe = true;
           setIsLive(false);
           setIsReconnecting(true);
           refresh();
