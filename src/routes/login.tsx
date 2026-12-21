@@ -321,8 +321,6 @@ function LoginPage() {
   const clearFieldError = (k: keyof FieldErrors) =>
     setFieldErrors((p) => (p[k] ? { ...p, [k]: undefined } : p));
 
-  // Map Supabase auth errors to friendly, field-scoped messages.
-  function mapAuthError(err: { code?: string; message?: string } | null): {
   /**
    * GoTrue's own email-send cap: the confirmation email could not be sent, so the
    * signup was rolled back and no account exists.
@@ -338,6 +336,8 @@ function LoginPage() {
     const msg = (err.message ?? "").toLowerCase();
     return code === "over_email_send_rate_limit" || msg.includes("email rate limit");
   };
+  // Map Supabase auth errors to friendly, field-scoped messages.
+  function mapAuthError(err: { code?: string; message?: string } | null): {
     field?: keyof FieldErrors;
     toast?: string;
   } {
