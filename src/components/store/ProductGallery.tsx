@@ -17,7 +17,6 @@ import { ChevronLeft, ChevronRight, X, ZoomIn } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { isBundledStoreLadderImage } from "@/lib/store-media-ladder";
-import { isSupabaseStorageUrl, transformSupabaseImage } from "@/lib/img";
 
 export interface GalleryMedia {
   url: string;
@@ -101,37 +100,18 @@ function ladderSrcSet(url: string | null | undefined, fmt: "webp" | "avif"): str
 }
 
 /**
- * Supabase-hosted product art (e.g. a 1600x2000 promo webp, ~500KB) has no
- * pre-built ladder. Serve resized renditions through the storage render
- * endpoint so a 375px phone downloads ~750px, not the full original. The
- * plain `src` stays as the fallback.
+ * Product art is served from Supabase Storage as the stored object.
  *
- * resize=contain is load-bearing: with ONLY a width param the render
- * endpoint crops to width x ORIGINAL height (verified live: a 1200x1500
- * hero came back 480x1500 - a narrow center strip - which object-contain
- * then letterboxed into dark side bands, and the ratio-measuring onLoad
- * clamped the gallery container to a tall 0.8 box). contain + width keeps
- * the source aspect ratio.
+ * It used to be rewritten to /storage/v1/render/image/... to ask Storage for
+ * a resized rendition. Image transformations are not enabled on this project,
+ * so every one of those requests answered 403 and the gallery rendered empty
+ * images (verified live on the 5-in-1 football set PDP: 6 of 6 <img> at
+ * naturalWidth 0, all with render URLs as currentSrc). The stored objects
+ * themselves serve fine, so the gallery now points at them directly.
+ *
+ * The bundled /store PNG ladder below is unaffected: those siblings are real
+ * files shipped with the app, not render requests.
  */
-// Top rung 1440: DPR-3 phones (390-430 CSS px) need up to ~1290-1500w for a
-// crisp hero; 1080 visibly softened on flagship displays.
-const SUPABASE_RENDER_WIDTHS = [480, 750, 1080, 1440] as const;
-
-/**
- * 64px thumbnail rail rung for Supabase-hosted media. Without this the rail
- * shipped the FULL original (a 509KB webp + three ~115KB JPEGs on the duas
- * PDP) for 64px thumbs. 256w covers 64px at up to DPR-4.
- */
-export function supabaseThumbSrc(url: string | null | undefined): string | null {
-  if (!url || isBundledStoreLadderImage(url) || !isSupabaseStorageUrl(url)) return null;
-  return transformSupabaseImage(url, { width: 256, quality: 70, resize: "contain" });
-}
-export function supabaseHeroSrcSet(url: string | null | undefined): string | null {
-  if (!url || isBundledStoreLadderImage(url) || !isSupabaseStorageUrl(url)) return null;
-  return SUPABASE_RENDER_WIDTHS.map(
-    (w) => `${transformSupabaseImage(url, { width: w, quality: 75, resize: "contain" })} ${w}w`,
-  ).join(", ");
-}
 
 /** Honest `sizes`: the hero is full-bleed on mobile, half-width from md up. */
 const GALLERY_SIZES = "(max-width: 767px) 100vw, 50vw";
@@ -519,8 +499,6 @@ export function ProductGallery({
                       )}
                       <img
                         src={m.url}
-                        srcSet={supabaseHeroSrcSet(m.url) ?? undefined}
-                        sizes={supabaseHeroSrcSet(m.url) ? GALLERY_SIZES : undefined}
                         alt={m.alt}
                         loading={heroEager && i === 0 ? "eager" : "lazy"}
                         fetchPriority={heroEager && i === 0 ? "high" : "auto"}
@@ -674,7 +652,7 @@ export function ProductGallery({
                     <source srcSet={ladderSiblingOf(m.url, 320, "webp")!} type="image/webp" />
                   )}
                   <img
-                    src={supabaseThumbSrc(m.url) ?? m.url}
+                    src={m.url}
                     alt=""
                     loading="lazy"
                     decoding="async"

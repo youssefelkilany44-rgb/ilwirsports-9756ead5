@@ -20,7 +20,7 @@ import {
   emailOptimizedImageUrl,
   transformSupabaseImage,
 } from "@/lib/img";
-import { supabaseHeroSrcSet, supabaseThumbSrc } from "@/components/store/ProductGallery";
+import { ProductGallery } from "@/components/store/ProductGallery";
 import { LuxuryMediaThumb } from "@/components/store/LuxuryMediaThumb";
 
 const SB =
@@ -34,31 +34,30 @@ describe("content-version cache bust", () => {
     expect(out).toContain("width=750");
   });
 
-  it("hero srcset entries carry the marker", () => {
-    expect(supabaseHeroSrcSet(SB)).toContain(`v=${SUPABASE_IMG_CONTENT_VERSION}`);
-  });
 });
 
-describe("PDP hero ladder", () => {
-  it("offers a 1440w top rung for DPR-3 phones", () => {
-    const set = supabaseHeroSrcSet(SB)!;
-    for (const w of [480, 750, 1080, 1440]) expect(set).toContain(`${w}w`);
-    expect(set).toContain("width=1440");
-  });
-});
-
-describe("PDP thumbnail rail", () => {
-  it("serves a 256w rendition for Supabase-hosted media", () => {
-    const thumb = supabaseThumbSrc(SB)!;
-    expect(thumb).toContain("width=256");
-    expect(thumb).toContain("resize=contain");
-    expect(thumb).toContain(`v=${SUPABASE_IMG_CONTENT_VERSION}`);
-  });
-
-  it("leaves bundled ladder and foreign media alone", () => {
-    expect(supabaseThumbSrc("/store/ilwir-home-kit/signal-jersey.png")).toBeNull();
-    expect(supabaseThumbSrc("https://cdn.example.com/a.jpg")).toBeNull();
-    expect(supabaseThumbSrc(null)).toBeNull();
+describe("PDP gallery media source", () => {
+  // 2026-12-21: these used to assert that the gallery built render-endpoint
+  // URLs. Image transformations are not enabled on this project, so those
+  // URLs 403'd and the PDP rendered empty images - the assertion was locking
+  // in the defect. The gallery now serves the stored object URL.
+  it("serves the stored object URL and never a render URL", () => {
+    const { container } = render(
+      <ProductGallery
+        images={[{ url: SB, alt: "Duas" }]}
+        title="Duas"
+        webpSiblingOf={() => null}
+        activeExternalUrl={null}
+        onSelectImage={() => {}}
+        heroEager
+      />,
+    );
+    const imgs = [...container.querySelectorAll("img")];
+    expect(imgs.length).toBeGreaterThan(0);
+    for (const img of imgs) {
+      expect(img.getAttribute("src")).toBe(SB);
+      expect(img.getAttribute("srcset") ?? "").not.toContain("/render/image/");
+    }
   });
 });
 
