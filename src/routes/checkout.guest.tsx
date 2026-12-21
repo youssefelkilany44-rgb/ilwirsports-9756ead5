@@ -525,8 +525,12 @@ function GuestCheckoutPage() {
   // Malaysia delivery is free by policy. "MYR 0.00" reads as a charge that
   // happens to be zero, not as a promise, so say it in words. It steps aside for
   // a non-MY address and for a digital-only cart, where nothing ships.
+  // `country` holds the country LABEL ("Malaysia"), not the ISO code, so compare
+  // through the resolver the rest of this file already uses. Comparing it to "MY"
+  // directly is always true, which is how the first version of this line managed
+  // to render nowhere at all (caught on the served page 2026-12-22 03:04).
   const deliveryNote =
-    digitalOnly || country !== "MY" ? null : "Free delivery within Malaysia";
+    digitalOnly || resolveShippingRegion(country) !== "MY" ? null : "Free delivery within Malaysia";
 
   return (
     <div className="mx-auto max-w-lg px-5 py-8">
@@ -943,12 +947,10 @@ function GuestCheckoutPage() {
         />}
         {!missingKit && (activeQuote && (orderAttempt || !quoteQuery.isError) ? <CommerceQuoteSummary quote={activeQuote} displayCountry={digitalOnly ? undefined : country} displayCurrency={digitalOnly ? digitalCurrency : undefined} /> :
             <div role={quoteQuery.isError ? "alert" : "status"}>
-              {!isMulti && quoteQuery.isError && String((quoteQuery.error as any)?.message ?? "").includes("QUOTE_LINE_NEEDS_CONFIGURATION") && blockedLinePriceCents != null && (
-                <p className="mb-1 font-semibold text-pearl">
-                  {formatPriceCents(blockedLinePriceCents, STORE_CURRENCY)}{" "}
-                  <span className="text-xs font-normal text-pearl/60">before configuration</span>
-                </p>
-              )}
+              {/* The line price is shown once, in the kit summary above. Repeating it
+                  here printed it twice on every single-line blocked page (served page
+                  2026-12-22 03:04). A multi-line cart cannot be priced from one line's
+                  variant, so it gets the message and the delivery promise, not a price. */}
               <p>
                 {quoteQuery.isError
                   ? String((quoteQuery.error as any)?.message ?? "").includes("QUOTE_LINE_NEEDS_CONFIGURATION")
