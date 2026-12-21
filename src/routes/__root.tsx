@@ -107,11 +107,14 @@ const getTrustedAdCountry = createIsomorphicFn()
 
 function readCookie(header: string | null, name: string): string | null {
   if (!header) return null;
+  // Last match wins: browsers send a narrower-path copy of the same cookie
+  // first, and a stale /settings-scoped locale must not beat the path-wide one.
+  let found: string | null = null;
   for (const part of header.split(";")) {
     const [k, ...v] = part.trim().split("=");
-    if (k === name) return v.join("=") || null;
+    if (k === name) found = v.join("=") || null;
   }
-  return null;
+  return found;
 }
 import { LegalConsentGate } from "@/components/legal/LegalConsentGate";
 import { BarakahAmbience } from "@/components/BarakahAmbience";
