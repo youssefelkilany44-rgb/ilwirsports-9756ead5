@@ -7875,6 +7875,11 @@ export function getLocaleDocumentAttributes(locale: Locale): { lang: string; dir
 
 export function persistLocaleCookie(locale: Locale) {
   if (typeof document === "undefined") return;
+  // Drop a same-name cookie scoped to the current directory first. A build
+  // before this one wrote the locale without Path, so on a nested page that
+  // copy is scoped to the page's own path and the browser sends it ahead of
+  // the path-wide one. Leaving it in place made the wrong language stick.
+  document.cookie = `${LOCALE_COOKIE_NAME}=; Max-Age=0; SameSite=Lax`;
   document.cookie = `${LOCALE_COOKIE_NAME}=${locale}; Path=/; Max-Age=${LOCALE_COOKIE_MAX_AGE}; SameSite=Lax`;
 }
 
