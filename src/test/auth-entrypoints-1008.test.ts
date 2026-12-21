@@ -15,22 +15,29 @@ const read = (rel: string) => readFileSync(resolve(process.cwd(), rel), "utf8");
 const stripComments = (src: string) =>
   src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
 
-describe("F3a: /admin/login Google uses the broker", () => {
+describe("F3a: staff /admin/login is password + MFA only, no consumer OAuth", () => {
   const src = stripComments(read("src/routes/admin.login.tsx"));
 
-  it("never calls Supabase-native signInWithOAuth", () => {
+  it("never starts an OAuth sign-in from the admin login", () => {
     expect(src).not.toMatch(/supabase\.auth\.signInWithOAuth/);
+    expect(src).not.toMatch(/lovable\.auth\.signInWithOAuth/);
   });
 
-  it("calls lovable.auth.signInWithOAuth with an /auth/callback redirect_uri", () => {
-    expect(src).toMatch(/lovable\.auth\.signInWithOAuth\(\s*"google"/);
-    expect(src).toMatch(/new URL\("\/auth\/callback", window\.location\.origin\)/);
-    expect(src).toMatch(/redirect_uri:\s*callback\.toString\(\)/);
+  it("signs staff in with a password and refuses an aal1 consumer session", () => {
+    expect(src).toMatch(/supabase\.auth\.signInWithPassword\(/);
+    expect(src).toMatch(/aal2/);
   });
+});
 
-  it("carries a validated next (fallback /admin) and surfaces broker errors", () => {
-    expect(src).toMatch(/searchParams\.set\("next", safeRedirectOr\(redirectTo, "\/admin"\)\)/);
-    expect(src).toMatch(/if \(r\.error\) toast\.error\(/);
+describe("F3a2: every member OAuth entry point returns through /auth/callback", () => {
+  it.each([
+    "src/routes/login.tsx",
+    "src/routes/settings.account.connections.tsx",
+    "src/components/auth/SessionExpiredSheet.tsx",
+  ])("%s hands the auth wrapper an /auth/callback redirect_uri", (file) => {
+    const src = stripComments(read(file));
+    expect(src).toMatch(/lovable\.auth\.signInWithOAuth\(/);
+    expect(src).toMatch(/\/auth\/callback/);
   });
 });
 
