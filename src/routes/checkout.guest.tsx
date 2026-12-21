@@ -446,8 +446,16 @@ function GuestCheckoutPage() {
   // A title we have not read is not "ILWIR item". Keep it null and let the two render sites
   // show a skeleton, so the page never names a product it has not been told about.
   const productTitle = ((productQ.data as any)?.product?.title as string | undefined)?.trim() || null;
+  // A quote that has SETTLED with "needs configuration" is a correct stop, not a slow read. It must
+  // never arm the ceiling - the page is already telling the buyer exactly what to do. Only a settled
+  // error is excluded: a quote still in flight on a configurable line keeps its protection.
+  const quoteNeedsConfiguration =
+    quoteQuery.isError &&
+    String((quoteQuery.error as any)?.message ?? "").includes("QUOTE_LINE_NEEDS_CONFIGURATION");
+
   // `missingKit` is a legitimate stop, not a slow read - it must never trip the deadline.
-  const summaryPending = !missingKit && (!activeQuote || !productTitle);
+  const summaryPending =
+    !missingKit && !quoteNeedsConfiguration && (!activeQuote || !productTitle);
   const readOverdue = useDeadline(summaryPending, GUEST_READ_DEADLINE_MS);
   const firstProductImageUrl =
     ((productQ.data as any)?.product?.product_images ?? [])
