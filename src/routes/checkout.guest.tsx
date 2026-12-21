@@ -17,6 +17,20 @@ import {CheckoutCreationRecovery,useCheckoutCreationRecovery} from "@/components
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { STORE_CURRENCY } from "@/lib/orders.functions";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+
+// A wait with no ceiling is a page that can fail silently. When a read we need has not
+// arrived after this long, say so and offer a way forward instead of spinning.
+const GUEST_READ_DEADLINE_MS = 12_000;
+
+function useDeadline(active: boolean, ms: number) {
+  const [fired, setFired] = useState(false);
+  useEffect(() => {
+    if (!active) { setFired(false); return; }
+    const timer = setTimeout(() => setFired(true), ms);
+    return () => clearTimeout(timer);
+  }, [active, ms]);
+  return fired;
+}
 import { z } from "zod";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -432,6 +446,9 @@ function GuestCheckoutPage() {
   // A title we have not read is not "ILWIR item". Keep it null and let the two render sites
   // show a skeleton, so the page never names a product it has not been told about.
   const productTitle = ((productQ.data as any)?.product?.title as string | undefined)?.trim() || null;
+  // `missingKit` is a legitimate stop, not a slow read - it must never trip the deadline.
+  const summaryPending = !missingKit && (!activeQuote || !productTitle);
+  const readOverdue = useDeadline(summaryPending, GUEST_READ_DEADLINE_MS);
   const firstProductImageUrl =
     ((productQ.data as any)?.product?.product_images ?? [])
       .slice()
@@ -537,6 +554,21 @@ function GuestCheckoutPage() {
           {t("store.kit.checkout.lostDetails")}
           {slug && <button type="button" className="ml-2 min-h-11 font-semibold underline"
             onClick={() => nav({ to: "/product/$slug", params: { slug } })}>{t("store.kit.checkout.configureKit")}</button>}
+        </div>
+      )}
+
+      {readOverdue && (
+        <div role="alert" className="mt-5 border-l-2 border-amber-300 bg-amber-400/10 px-4 py-3 text-sm text-amber-100">
+          <p>{t("commerce.quote.wait")}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => { void quoteQuery.refetch(); void productQ.refetch(); }}
+              className="min-h-11 font-semibold underline underline-offset-2"
+            >
+              {t("common.retry")}
+            </button>
+          </div>
         </div>
       )}
 
