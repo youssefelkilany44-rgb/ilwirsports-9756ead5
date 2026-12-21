@@ -60,6 +60,7 @@ import { createOrResumeGuestOrder, createOrResumeGuestPayment, GuestOrderCreatio
 export { assertGuestPaymentResponse, createOrResumeGuestPayment } from "@/lib/store/guest-checkout-attempt";
 export type { GuestOrderInput, GuestOrderResult, GuestOrderAttempt, GuestPaymentResult } from "@/lib/store/guest-checkout-attempt";
 import { isPersonalizedKit, kitSummary } from "@/components/store/kit-summary";
+import { LuxuryMediaThumb } from "@/components/store/LuxuryMediaThumb";
 import { AsyncButton } from "@/components/ui/async-button";
 
 export const Route = createFileRoute("/checkout/guest")({
@@ -429,6 +430,10 @@ function GuestCheckoutPage() {
     setCart(request.items);
   };
   const productTitle = (productQ.data as any)?.product?.title ?? "ILWIR item";
+  const firstProductImageUrl =
+    ((productQ.data as any)?.product?.product_images ?? [])
+      .slice()
+      .sort((a: any, b: any) => (a.position ?? 0) - (b.position ?? 0))[0]?.url ?? null;
   // R166b: Hoist hook above all conditional early returns (fixes React error #310)
   const guestBeginTrackedRef = useRef<string | null>(null);
   useEffect(() => {
@@ -508,13 +513,22 @@ function GuestCheckoutPage() {
         </div>
       )}
 
-      {guestKit && (
+      {cart.length > 0 && (
         <section aria-label={t("store.kit.summary.kit")} className="mt-5 border-y border-amber-400/20 py-4 text-sm">
           <h2 className="text-xs font-semibold uppercase text-amber-300">{t("store.kit.summary.kit")}</h2>
-          <p className="mt-2 text-pearl">{guestVariant?.product_packages?.title ?? productTitle} · {guestVariant?.size ?? t("store.kit.summary.oneSize")}</p>
-          <p className="mt-1 text-pearl/75">{kitSummary(guestKit.values, t)}</p>
-          <p className="mt-1 text-pearl/75">{t("store.kit.summary.quantity")} {cart[0].quantity}</p>
-          {cart[0].quantity > 1 && isPersonalizedKit(guestKit.values) && (
+          <div className="mt-2 flex items-start gap-3">
+            <LuxuryMediaThumb src={firstProductImageUrl} alt={productTitle} size="md" />
+            <div className="min-w-0">
+              <p className="text-pearl">
+                {guestVariant?.product_packages?.title ?? productTitle}
+                {" · "}
+                {guestVariant?.size ?? t("store.kit.summary.oneSize")}
+              </p>
+              {guestKit && <p className="mt-1 text-pearl/75">{kitSummary(guestKit.values, t)}</p>}
+              <p className="mt-1 text-pearl/75">{t("store.kit.summary.quantity")} {cart[0]?.quantity ?? 1}</p>
+            </div>
+          </div>
+          {(cart[0]?.quantity ?? 1) > 1 && guestKit && isPersonalizedKit(guestKit.values) && (
             <p role="note" className="mt-1 text-xs leading-snug text-amber-200">{t("store.kit.samePrint")}</p>
           )}
           {activeQuote ? (
