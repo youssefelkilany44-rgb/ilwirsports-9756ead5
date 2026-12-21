@@ -21,6 +21,7 @@ export const Route = createFileRoute("/llms-full.txt")({
         const { getPublicStoreClient } = await import("@/lib/store-public-client.server");
         const { isPublicCatalogueEligible } = await import("@/lib/store-public-catalogue.server");
         const { getServerFxSnapshot } = await import("@/lib/fx-rates.server");
+        const { resolveQuantityBreaks } = await import("@/lib/store/quantity-breaks");
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
         try {
@@ -47,6 +48,24 @@ export const Route = createFileRoute("/llms-full.txt")({
 
           if (pErr) throw pErr;
           const eligible = (products ?? []).filter(isPublicCatalogueEligible);
+
+          // Quantity ladders: the same resolver the product page uses, so this
+          // feed states the tiers the page actually shows instead of presenting
+          // the 1-set price as the product's price.
+          const variantRows = eligible.length
+            ? await client
+                .from("store_public_product_variants")
+                .select("id, product_id, sku, price_cents")
+                .in("product_id", eligible.map((p: any) => p.id))
+            : { data: [] as any[] };
+          const variantsByProduct = new Map<string, any[]>();
+          for (const v of (variantRows.data ?? []) as any[]) {
+            const key = String(v.product_id);
+            const list = variantsByProduct.get(key) ?? [];
+            list.push({ id: String(v.id), sku: v.sku, price_cents: v.price_cents });
+            variantsByProduct.set(key, list);
+          }
+          const qtyLabel = (qty: number) => `${qty} set${qty === 1 ? "" : "s"}`;
 
           const lines: string[] = [
             "# ILWIR SPORTS — Complete Store & AI Commerce Reference (/llms-full.txt)",
@@ -78,15 +97,43 @@ export const Route = createFileRoute("/llms-full.txt")({
             lines.push(`### ${p.title}`);
             lines.push(`- URL: https://ilwirsports.app/product/${p.slug}`);
             lines.push(`- Kind: ${kind}${p.preorder ? " (Preorder)" : ""}`);
-            lines.push(`- Base Price: ${isFree ? "MYR 0.00 (FREE instant digital claim)" : fmtMyr(cents)}`);
+            const tiers = isFree
+              ? []
+              : (resolveQuantityBreaks(p.metadata, variantsByProduct.get(String(p.id)) ?? [], cents) ?? []);
+            const baseTier = tiers.find((t) => t.qty === 1) ?? tiers[0];
+            const defaultTier = tiers.find((t) => Boolean(t.badge)) ?? baseTier;
+            const baseCents = baseTier ? baseTier.priceCents : cents;
+            if (tiers.length > 1) {
+              const ladder = tiers
+                .map((t) => {
+                  const notes = [
+                    t.badge ? String(t.badge) : null,
+                    defaultTier && t.qty === defaultTier.qty ? "the default shown on the page" : null,
+                  ].filter(Boolean);
+                  return `${qtyLabel(t.qty)} ${fmtMyr(t.priceCents)}${notes.length ? ` (${notes.join(", ")})` : ""}`;
+                })
+                .join(" · ");
+              const wasPrices = tiers
+                .map((t) => (t.compareAtCents && t.compareAtCents > t.priceCents ? fmtMyr(t.compareAtCents) : null))
+                .filter(Boolean);
+              lines.push(`- Price ladder: ${ladder}${wasPrices.length === tiers.length ? `. Was ${wasPrices.join(" / ")}.` : "."}`);
+            }
+            const baseNote =
+              tiers.length > 1 && baseTier && defaultTier && defaultTier.qty !== baseTier.qty
+                ? ` (${qtyLabel(baseTier.qty)}; the page opens on ${qtyLabel(defaultTier.qty)} at ${fmtMyr(defaultTier.priceCents)})`
+                : "";
+            lines.push(
+              `- Base Price: ${isFree ? "MYR 0.00 (FREE instant digital claim)" : fmtMyr(baseCents) + baseNote}`,
+            );
             if (!isFree && fx?.rates) {
               const converted = FX_PREVIEW_CURRENCIES.map((code) => {
                 const rate = fx.rates[code];
                 if (!rate || !Number.isFinite(rate)) return null;
-                return `${code} ${((cents / 100) * rate).toFixed(2)}`;
+                return `${code} ${((baseCents / 100) * rate).toFixed(2)}`;
               }).filter(Boolean);
               if (converted.length) {
-                lines.push(`- Indicative Multi-Currency (converted from MYR): ${converted.join(" · ")}`);
+                const basis = tiers.length > 1 && baseTier ? `MYR, the ${qtyLabel(baseTier.qty)} price` : "MYR";
+                lines.push(`- Indicative Multi-Currency (converted from ${basis}): ${converted.join(" · ")}`);
               }
             }
             if (p.description) {
