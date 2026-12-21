@@ -1,4 +1,3 @@
-import type { ResolvedCheckoutRails } from "@/lib/payment-rails.server";
 import { resolveProductMedia } from "@/lib/store/product-media-resolver";
 // Single source of truth for the storefront — rendered live (public) and preview (admin).
 // Never fork. ST-2: spin viewer + obsidian/gold/emerald luxury layout.
@@ -90,8 +89,6 @@ export interface ProductDetailProps {
   mode: StorefrontMode;
   /** Server-rendered first paint handed over by the route loader. */
   initialProduct?: StorefrontProductData | null;
-  /** Rails the server resolved for this product on this request (first paint). */
-  initialRails?: ResolvedCheckoutRails | null;
 }
 
 /** T031 — one labelled input in the free-claim panel (module scope: stable identity). */
@@ -399,7 +396,22 @@ export function ProductPaymentChips({
   // No stale payment method is advertised during the initial or background check.
   if (isChecking || !resolved) {
     if (!mounted) return null;
-    return <p role="status" data-testid="pdp-payment-state" data-state="checking" className="sr-only">{t("store.pdp.payment.checking")}</p>;
+    // Reserve the row's height while the check runs. This used to render a
+    // screen-reader-only string and nothing else, so the row was a hole in the
+    // page and filling it pushed everything below it down (measured on the
+    // served page 2026-12-21). The placeholders are empty outlines: they assert
+    // nothing, carry no rail name, and are not announced, indexed or read, so a
+    // stale rail is still never advertised while the authority is checked.
+    return (
+      <div role="status" data-testid="pdp-payment-state" data-state="checking" className="mt-3 space-y-1.5">
+        <div className="flex flex-wrap items-center gap-1.5" aria-hidden="true">
+          <span className="inline-flex h-[18px] w-[76px] items-center rounded-full border border-border/50" />
+          <span className="inline-flex h-[18px] w-[68px] items-center rounded-full border border-border/50" />
+          <span className="inline-flex h-[18px] w-[84px] items-center rounded-full border border-border/50" />
+        </div>
+        <span className="sr-only">{t("store.pdp.payment.checking")}</span>
+      </div>
+    );
   }
 
   if (isPowerUp && resolved.rails.includes("hitpay")) {
@@ -447,13 +459,13 @@ export function ProductPaymentChips({
   );
 }
 
-export function ProductDetail({ slug, source, mode, initialProduct, initialRails }: ProductDetailProps) {
+export function ProductDetail({ slug, source, mode, initialProduct }: ProductDetailProps) {
   const { user, authConfirmed, actorRevision } = useAuth();
   return <ProductDetailForActor key={`${authConfirmed ? user?.id ?? "guest" : "pending"}:${actorRevision}`}
-    slug={slug} source={source} mode={mode} initialProduct={initialProduct} initialRails={initialRails} />;
+    slug={slug} source={source} mode={mode} initialProduct={initialProduct} />;
 }
 
-function ProductDetailForActor({ slug, source, mode, initialProduct, initialRails }: ProductDetailProps) {
+function ProductDetailForActor({ slug, source, mode, initialProduct }: ProductDetailProps) {
   const { t, locale } = useI18n();
   const { data, isLoading, isError, error, refetch, isFetching } = useStorefrontProduct(source, slug, initialProduct);
   const earlyAccessPromoEnabled = useFeatureFlag("store_early_access_promo").enabled;
@@ -483,27 +495,9 @@ function ProductDetailForActor({ slug, source, mode, initialProduct, initialRail
     refetchOnReconnect: true,
     refetchInterval: false,
   });
-  // The document's rails are the value for this page load. They are shown from
-  // the first paint and kept until the client's own read has SUCCEEDED once -
-  // including while that first read is in flight and if it fails, because a
-  // failed read is not a reason to retract a value the server confirmed for this
-  // very request. Retracting it there is the show-then-withdraw this row is
-  // being fixed to stop doing.
-  //
-  // Once the client has its own successful read, the rule is exactly today's:
-  // blank while a later refetch runs, blank on error, fail closed.
-  //
-  // Disagreement rule (the one real race in this change): the client calls the
-  // same resolver with the same inputs, so agreement is the normal case and
-  // nothing on screen moves. If the two DO disagree, the newer read wins and the
-  // row repaints, because a rail the authority has withdrawn must not stay on
-  // screen. That is the only case in which the rendered rails may change under a
-  // buyer, and it is the fail-closed rule, not a second computation.
-  const ssrRails = useRef<ResolvedCheckoutRails | null>(initialRails ?? null);
-  const clientRailsResolved = productRailsQuery.dataUpdatedAt > 0;
-  const productRails = clientRailsResolved
-    ? (productRailsQuery.isFetching || productRailsQuery.isError ? undefined : productRailsQuery.data)
-    : (ssrRails.current ?? undefined);
+  const productRails = productRailsQuery.isFetching || productRailsQuery.isError
+    ? undefined
+    : productRailsQuery.data;
   const getStoreContact = useServerFn(getStoreWhatsappNumber);
   const storeContact = useQuery({
     queryKey: ["store-whatsapp-number"],
@@ -2202,9 +2196,9 @@ function ProductDetailForActor({ slug, source, mode, initialProduct, initialRail
             <ProductPaymentChips
               product={product}
               resolved={productRails}
-              isChecking={!productRails && (productRailsQuery.isFetching || rails.isLoading || rails.isRefreshing)}
+              isChecking={productRailsQuery.isFetching || rails.isLoading || rails.isRefreshing}
               isPaused={rails.isPaused}
-              isError={!productRails && (productRailsQuery.isError || rails.isError)}
+              isError={productRailsQuery.isError || rails.isError}
               onRetry={() => { void productRailsQuery.refetch(); void rails.refetch(); }}
             />
           </div>
@@ -2341,9 +2335,9 @@ function ProductDetailForActor({ slug, source, mode, initialProduct, initialRail
             <ProductPaymentChips
               product={product}
               resolved={productRails}
-              isChecking={!productRails && (productRailsQuery.isFetching || rails.isLoading || rails.isRefreshing)}
+              isChecking={productRailsQuery.isFetching || rails.isLoading || rails.isRefreshing}
               isPaused={rails.isPaused}
-              isError={!productRails && (productRailsQuery.isError || rails.isError)}
+              isError={productRailsQuery.isError || rails.isError}
               onRetry={() => { void productRailsQuery.refetch(); void rails.refetch(); }}
             />
 
