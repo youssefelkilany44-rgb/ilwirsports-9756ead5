@@ -489,6 +489,26 @@ function GuestCheckoutPage() {
   const guestVariant = (productQ.data as any)?.product?.product_variants
     ?.find((item: any) => item.id === cart[0]?.variant_id);
 
+  // The quote refuses to price a line that still needs configuration. That guard
+  // is correct and stays as it is; what was wrong is that the page then showed a
+  // buyer no money at all - measured on the served page 2026-12-22, /checkout/guest
+  // for the Obsidian jersey rendered no price and no delivery line anywhere. The
+  // variant the buyer picked carries its own price, so show that price and label
+  // it for what it is: the price before configuration.
+  const blockedLinePriceCents: number | null =
+    (typeof guestVariant?.price_cents === "number" && guestVariant.price_cents > 0
+      ? guestVariant.price_cents
+      : ((productQ.data as any)?.product?.product_variants ?? [])
+          .map((v: any) => v?.price_cents)
+          .filter((n: any) => typeof n === "number" && n > 0)
+          .sort((a: number, b: number) => a - b)[0]) ?? null;
+
+  // Malaysia delivery is free by policy. "MYR 0.00" reads as a charge that
+  // happens to be zero, not as a promise, so say it in words. It steps aside for
+  // a non-MY address and for a digital-only cart, where nothing ships.
+  const deliveryNote =
+    digitalOnly || country !== "MY" ? null : "Free delivery within Malaysia";
+
   return (
     <div className="mx-auto max-w-lg px-5 py-8">
       <div className="mb-1">
@@ -536,27 +556,36 @@ function GuestCheckoutPage() {
               {formatPriceCents(activeQuote.grand_total_cents, activeQuote.currency)}
             </p>
           ) : quoteQuery.isError ? (
-            <p role="alert" className="mt-2 flex flex-wrap items-center gap-x-3 text-rose-300">
-              <span>
-                {String((quoteQuery.error as any)?.message ?? "").includes("QUOTE_LINE_NEEDS_CONFIGURATION")
-                  ? "This kit requires custom printing options before checkout. Configure your kit on the product page first."
-                  : t("commerce.quote.error")}
-              </span>
-              {String((quoteQuery.error as any)?.message ?? "").includes("QUOTE_LINE_NEEDS_CONFIGURATION") && slug ? (
-                <button
-                  type="button"
-                  onClick={() => nav({ to: "/product/$slug", params: { slug } })}
-                  className="min-h-11 cursor-pointer font-semibold text-amber-300 underline underline-offset-2"
-                >
-                  Configure kit
-                </button>
-              ) : (
-                <button type="button" onClick={() => quoteQuery.refetch()}
-                  className="min-h-11 cursor-pointer font-semibold text-amber-300 underline underline-offset-2">
-                  {t("common.retry")}
-                </button>
+            <>
+              {!isMulti && String((quoteQuery.error as any)?.message ?? "").includes("QUOTE_LINE_NEEDS_CONFIGURATION") && blockedLinePriceCents != null && (
+                <p className="mt-2 font-semibold text-pearl">
+                  {formatPriceCents(blockedLinePriceCents, STORE_CURRENCY)}{" "}
+                  <span className="text-xs font-normal text-pearl/60">before configuration</span>
+                </p>
               )}
-            </p>
+              <p role="alert" className="mt-2 flex flex-wrap items-center gap-x-3 text-rose-300">
+                <span>
+                  {String((quoteQuery.error as any)?.message ?? "").includes("QUOTE_LINE_NEEDS_CONFIGURATION")
+                    ? "This kit requires custom printing options before checkout. Configure your kit on the product page first."
+                    : t("commerce.quote.error")}
+                </span>
+                {String((quoteQuery.error as any)?.message ?? "").includes("QUOTE_LINE_NEEDS_CONFIGURATION") && slug ? (
+                  <button
+                    type="button"
+                    onClick={() => nav({ to: "/product/$slug", params: { slug } })}
+                    className="min-h-11 cursor-pointer font-semibold text-amber-300 underline underline-offset-2"
+                  >
+                    Configure kit
+                  </button>
+                ) : (
+                  <button type="button" onClick={() => quoteQuery.refetch()}
+                    className="min-h-11 cursor-pointer font-semibold text-amber-300 underline underline-offset-2">
+                    {t("common.retry")}
+                  </button>
+                )}
+              </p>
+              {deliveryNote && <p className="mt-1 text-xs text-pearl/60">{deliveryNote}</p>}
+            </>
           ) : (
             <p role="status" className="mt-2 font-semibold text-pearl/75">{t("commerce.quote.loading")}</p>
           )}
@@ -872,6 +901,12 @@ function GuestCheckoutPage() {
         />}
         {!missingKit && (activeQuote && (orderAttempt || !quoteQuery.isError) ? <CommerceQuoteSummary quote={activeQuote} displayCountry={digitalOnly ? undefined : country} displayCurrency={digitalOnly ? digitalCurrency : undefined} /> :
             <div role={quoteQuery.isError ? "alert" : "status"}>
+              {!isMulti && quoteQuery.isError && String((quoteQuery.error as any)?.message ?? "").includes("QUOTE_LINE_NEEDS_CONFIGURATION") && blockedLinePriceCents != null && (
+                <p className="mb-1 font-semibold text-pearl">
+                  {formatPriceCents(blockedLinePriceCents, STORE_CURRENCY)}{" "}
+                  <span className="text-xs font-normal text-pearl/60">before configuration</span>
+                </p>
+              )}
               <p>
                 {quoteQuery.isError
                   ? String((quoteQuery.error as any)?.message ?? "").includes("QUOTE_LINE_NEEDS_CONFIGURATION")
@@ -899,6 +934,7 @@ function GuestCheckoutPage() {
                     : "Review kit"}
                 </button>
               )}
+              {quoteQuery.isError && deliveryNote && <p className="mt-1 text-xs text-pearl/60">{deliveryNote}</p>}
             </div>)}
           <AsyncButton
             type="submit"
