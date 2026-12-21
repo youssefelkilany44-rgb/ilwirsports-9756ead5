@@ -188,6 +188,23 @@ function PrivacyPage() {
       body: <p>We will notify you of material changes via the app or email.</p>,
     },
     {
+      id: "google",
+      title: "Signing in with Google",
+      body: (
+        <p>
+          If you choose to sign in with Google, Google shares your name, email address and profile
+          photo with us. We use them only to create and identify your ILWIR Sports account, to show
+          your name and photo inside the app, and to send you account emails. We do not sell them
+          and we do not share them with advertisers. You can remove this access at any time from
+          your Google account permissions, and you can delete your ILWIR Sports account by emailing{" "}
+          <a href="mailto:privacy@mail.ilwirsports.app" className="text-emerald-glow underline">
+            privacy@mail.ilwirsports.app
+          </a>
+          .
+        </p>
+      ),
+    },
+    {
       id: "contact",
       title: t("lg.pv.contact"),
       body: (
