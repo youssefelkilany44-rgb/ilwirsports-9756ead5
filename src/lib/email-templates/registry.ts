@@ -2,6 +2,7 @@ import type { ComponentType } from "react";
 import { template as eventNotificationTemplate } from "./event-notification";
 import { template as membershipReceiptTemplate } from "./membership-receipt";
 import { template as reversalFailureAlertTemplate } from "./reversal-failure-alert";
+import { template as opsJobMonitorAlertTemplate } from "./ops-job-monitor-alert";
 import { template as orderReceiptTemplate } from "./order-receipt";
 import { template as orderShippedTemplate } from "./order-shipped";
 import { template as productReviewRequestTemplate } from "./product-review-request";
@@ -38,6 +39,7 @@ export const TEMPLATES: Record<string, TemplateEntry> = {
   "event-notification": eventNotificationTemplate,
   "membership-receipt": membershipReceiptTemplate,
   "reversal-failure-alert": reversalFailureAlertTemplate,
+  "ops-job-monitor-alert": opsJobMonitorAlertTemplate,
   "order-receipt": orderReceiptTemplate,
   "order-shipped": orderShippedTemplate,
   "product-review-request": productReviewRequestTemplate,

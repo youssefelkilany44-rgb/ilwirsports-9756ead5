@@ -48,6 +48,7 @@ export const TRANSACTIONAL_TEMPLATES = new Set<string>([
   "host-announcement",
   "ramadan-adjustment",
   "reversal-failure-alert",
+  "ops-job-monitor-alert",
   "order-receipt",
   "order-shipped",
   "payment-reminder",
