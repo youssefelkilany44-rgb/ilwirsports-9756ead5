@@ -5,33 +5,53 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 /**
  * The shopper pressed "Checkout new items": an explicit act of abandonment of the
  * order parked in this browser. A 10% first-purchase welcome claim can still be
- * sitting on that unpaid order, and until it is gone the new checkout is quoted
- * the full price - MYR 39.00 where they were shown 35.10.
+ * held, and until it is gone the new checkout is quoted the full price - MYR
+ * 39.00 where they were shown 35.10.
  *
- * THE SHOPPER'S ACTION IS THE SIGNAL. This releases the claim when that action
- * fires and the old order shows no evidence that money is on its way: no payment
- * row in succeeded or pending_review, and no signature-valid webhook.
+ * THE CLAIM IS KEYED PER USER, NOT PER ORDER. commerce_welcome_claims has one row
+ * per user_id (that is its primary key), so the question is "does this user hold a
+ * claim, and is it pointing at an order that is not being paid right now", never
+ * "does the order they just left hold a claim". The first version of this asked
+ * the second question and failed exactly as it was built to: a shopper abandoned
+ * order 7EAAB0DC, which held the claim, then left a different order ff3e19d4,
+ * which never had it; the release looked for a claim on ff3e19d4, found none, and
+ * returned no_claim_for_order while the claim sat on 7EAAB0DC and every new
+ * checkout stayed full price.
  *
- * It deliberately does NOT wait for the database's own abandonment conditions.
- * The first version of this did, copying public.release_expired_reservations(),
- * and it was useless for the case it existed for: the reservation is still live
- * minutes after the shopper walks away, and pressing "Pay securely" writes a
- * store_payment_attempts row that holds the claim for another hour. The release
- * only fired when the sweeper would already have abandoned the order by itself.
+ * THE SHOPPER'S ACTION IS THE SIGNAL. This releases their claim when they start a
+ * new checkout, unless the order the claim sits on shows evidence that money is
+ * moving: a payment row in succeeded or pending_review, a signature-valid webhook,
+ * or an order that already reached a paid state.
  *
- * ACCEPTED COST, on the record: a shopper who releases the claim here, then goes
- * back to a HitPay page still open in another tab and pays the old order, has the
- * discount twice. That is RM 3.90 given away twice to one buyer in a rare case,
- * against a real buyer being quoted more than they were shown at the moment they
- * hesitated. The second is worse.
+ * What it deliberately does NOT do: wait for the database's own abandonment
+ * conditions. The first version copied public.release_expired_reservations() and
+ * was useless for the case it existed for - the reservation is still live minutes
+ * after the shopper walks away, and pressing "Pay securely" writes a
+ * store_payment_attempts row that held the claim for another hour.
  *
- * Nothing else changes. No schema change, no view, no trigger, no change to
- * either finalizer, and no grant widened: service_role already holds ALL on the
- * claims table (20260906110000_commerce_quote_snapshot.sql:14).
+ * WHEN THIS PATH IS NOT REACHED AT ALL, and that is the good case: if the
+ * returning shopper's basket is identical, the app resumes the parked order
+ * instead of showing the gate, so they pay the discounted total on the original
+ * order and never arrive here. This is for the shopper who comes back with a
+ * different basket, which is exactly when they would otherwise be charged full
+ * price for no reason they can see.
+ *
+ * ACCEPTED COST, on the record: a shopper who releases here, then goes back to a
+ * HitPay page still open in another tab and pays the old order, has the discount
+ * twice. That is RM 3.90 given away twice to one buyer in a rare case, against a
+ * real buyer being quoted more than they were shown at the moment they hesitated.
+ * The second is worse.
+ *
+ * Nothing else changes. No schema change, no view, no trigger, no change to either
+ * finalizer, and no grant widened: service_role already holds ALL on the claims
+ * table (20260906110000_commerce_quote_snapshot.sql:14).
  */
 const ReleaseInput = z.object({ order_id: z.string().uuid() });
 
 export type WelcomeClaimRelease = { released: boolean; reason: string };
+
+/** Order states in which the benefit is spent, not merely claimed. */
+const SPENT_STATUSES = ["paid", "packed", "shipped", "delivered", "refund_requested", "refunded"];
 
 export const releaseAbandonedWelcomeClaim = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -41,46 +61,48 @@ export const releaseAbandonedWelcomeClaim = createServerFn({ method: "POST" })
     if (!userId) return { released: false, reason: "no_actor" };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    // 1. The claim must point at exactly this order, for this actor.
+    // 1. The actor's claim, wherever it is pointing. One row per user by design.
     const { data: claim, error: claimError } = await supabaseAdmin
       .from("commerce_welcome_claims")
       .select("order_id")
       .eq("user_id", userId)
       .maybeSingle();
     if (claimError) return { released: false, reason: "claim_read_failed" };
-    if (!claim || (claim as { order_id?: string | null }).order_id !== data.order_id) {
-      return { released: false, reason: "no_claim_for_order" };
-    }
+    const claimOrderId = (claim as { order_id?: string | null } | null)?.order_id ?? null;
+    if (!claim || !claimOrderId) return { released: false, reason: "no_claim_for_user" };
 
-    // 2. The order must be this actor's and still unpaid.
+    // 2. The order the claim sits on must belong to this actor and must not
+    //    already have spent the benefit.
     const { data: order, error: orderError } = await supabaseAdmin
       .from("orders")
       .select("id,user_id,status")
-      .eq("id", data.order_id)
+      .eq("id", claimOrderId)
       .maybeSingle();
-    if (orderError) return { released: false, reason: "order_read_failed" };
+    if (orderError) return { released: false, reason: "claim_order_read_failed" };
     const row = order as { user_id?: string | null; status?: string | null } | null;
-    if (!row || row.user_id !== userId) return { released: false, reason: "no_order_for_actor" };
-    if (row.status !== "pending") return { released: false, reason: "not_pending" };
+    if (!row || row.user_id !== userId) return { released: false, reason: "claim_order_not_owned" };
+    if (SPENT_STATUSES.includes(String(row.status ?? ""))) return { released: false, reason: "claim_order_paid" };
 
     // 3. No evidence that this payment is already on its way. These two are the
-    //    only refusals left, and both mean money may be moving right now.
+    //    only money refusals, and both mean money may be moving right now.
     const [payments, webhooks] = await Promise.all([
-      supabaseAdmin.from("payments").select("id").eq("order_id", data.order_id)
+      supabaseAdmin.from("payments").select("id").eq("order_id", claimOrderId)
         .in("status", ["succeeded", "pending_review"]).limit(1),
-      supabaseAdmin.from("webhook_events").select("id").eq("order_id", data.order_id)
+      supabaseAdmin.from("webhook_events").select("id").eq("order_id", claimOrderId)
         .eq("signature_valid", true).limit(1),
     ]);
     if (payments.error || webhooks.error) return { released: false, reason: "evidence_read_failed" };
     if ((payments.data?.length ?? 0) > 0) return { released: false, reason: "payment_in_flight" };
     if ((webhooks.data?.length ?? 0) > 0) return { released: false, reason: "webhook_seen" };
 
-    // 4. Release, keyed to this actor and this exact order so no other row can go.
+    // 4. Release this actor's claim, keyed to the order it actually sits on so no
+    //    other row can go. data.order_id is the order they just left; it is
+    //    deliberately not used for the match, only for the record.
     const { error: deleteError, count } = await supabaseAdmin
       .from("commerce_welcome_claims")
       .delete({ count: "exact" })
       .eq("user_id", userId)
-      .eq("order_id", data.order_id);
+      .eq("order_id", claimOrderId);
     if (deleteError) return { released: false, reason: "delete_failed" };
-    return { released: (count ?? 0) > 0, reason: (count ?? 0) > 0 ? "released" : "no_claim_for_order" };
+    return { released: (count ?? 0) > 0, reason: (count ?? 0) > 0 ? "released" : "no_claim_for_user" };
   });
