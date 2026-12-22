@@ -940,7 +940,7 @@ function MembershipLanding() {
                           {previewName}
                         </span>
                         <span className="text-[9px] uppercase tracking-[0.18em] text-muted-foreground leading-none text-center">
-                          {(isCurrent ? t("hk.yourPlan") : t("hk.preview")) + " · " + d.label}{" "}
+                          {(isCurrent ? t("hk.yourPlan") + " · " : "") + d.label}{" "}
                           <d.Icon aria-hidden className="inline h-2.5 w-2.5 align-[-1px]" />
                         </span>
                       </div>
