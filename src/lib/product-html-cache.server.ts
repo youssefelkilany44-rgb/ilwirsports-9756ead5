@@ -157,10 +157,16 @@ export async function withProductHtmlCache(
   const edge = cacheOverride ?? ((globalThis as { caches?: { default?: EdgeCache } }).caches?.default ?? null);
   const storeName: "edge" | "local" = edge ? "edge" : "local";
   const cache = edge ?? localProductHtmlCache();
+  // Live on 31d8984d the header appeared but every request was a MISS: the
+  // runtime exposes `caches.default` yet gives the request no `ctx.waitUntil`,
+  // so a fire-and-forget write is dropped when the isolate returns the
+  // response. Without waitUntil the write has to finish before the response
+  // leaves. A stale refresh is different: awaiting it would block on a full
+  // render, so without waitUntil the stale copy is simply served and the
+  // refresh waits for the next request.
   const refresh = (fresh: Promise<Response>) => {
-    const job = fresh.then((r) => store(cache, key, r)).catch(() => undefined);
-    if (waitUntil) waitUntil(job);
-    else void job;
+    if (!waitUntil) return;
+    waitUntil(fresh.then((r) => store(cache, key, r)).catch(() => undefined));
   };
 
   try {
@@ -179,6 +185,8 @@ export async function withProductHtmlCache(
 
   const response = await produce();
   if (!cacheable(response)) return tag(response, "SKIP", storeName);
-  refresh(Promise.resolve(response.clone()));
+  const forCache = response.clone();
+  if (waitUntil) waitUntil(store(cache, key, forCache).catch(() => undefined));
+  else await store(cache, key, forCache).catch(() => undefined);
   return tag(response, "MISS", storeName);
 }
