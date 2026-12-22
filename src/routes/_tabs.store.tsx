@@ -10,7 +10,14 @@ import { TabErrorFallback } from "@/components/TabErrorFallback";
 import { useI18n } from "@/lib/i18n";
 import { useFeatureFlag } from "@/lib/feature-flags";
 import { fetchLiveStorefrontHome } from "@/components/store/useStorefrontData";
+import { getStorefrontSeoProducts } from "@/lib/store-public.functions";
 import { withDeadline } from "@/lib/ssr-deadline";
+
+// The crawlable page gets its own, shorter budget. It is a six-column read off
+// the same released view (no metadata jsonb, no children), measured at the
+// view's floor, and it only runs when the visitor projection already missed
+// its deadline — so this is the fallback path's cost, not the normal path's.
+const STORE_SEO_DEADLINE_MS = 900;
 
 export const Route = createFileRoute("/_tabs/store")({
   // The public Store loader fetches its own server projection (not just React Query).
@@ -48,12 +55,26 @@ export const Route = createFileRoute("/_tabs/store")({
   // Ascend / Relentless XP power-ups. The head must name the real flagship,
   // never the archived placeholder product, so the tab title, SEO and
   // feeds stay truthful after the catalog restoration lands.
-  head: ({ loaderData }) => {
-    const items = Array.isArray((loaderData as any)?.products)
+  head: async ({ loaderData }) => {
+    const loaded = Array.isArray((loaderData as any)?.products)
       ? ((loaderData as any).products as Array<Record<string, any>>)
       : Array.isArray(loaderData)
         ? (loaderData as Array<Record<string, any>>)
         : [];
+    // The visitor projection is allowed to be slow: the tab shows its loading
+    // state and the client query fills the grid when it lands. The CRAWLABLE
+    // page is not allowed to be empty, because an empty ItemList is a page that
+    // tells a crawler the store sells nothing. When the loader missed its
+    // deadline, read the cheap list on its own shorter deadline. This never
+    // feeds the rendered grid — it only fills the structured data.
+    const items = loaded.length
+      ? loaded
+      : await withDeadline(
+          getStorefrontSeoProducts().catch(() => [] as Array<Record<string, any>>),
+          STORE_SEO_DEADLINE_MS,
+          [] as Array<Record<string, any>>,
+          "storefront-seo",
+        );
     const itemListElement = items
       .filter((p) => typeof p?.slug === "string" && p.slug.length > 0)
       .slice(0, 50)
