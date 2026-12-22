@@ -176,6 +176,49 @@ jobs:
             Write-Host "::error title=ROLLED BACK::wrangler rollback exited $rb - re-read the site before the next deploy."
             exit 1
           }
+          # The store must also still say what it sells. A shell page that renders but ships an
+          # empty ItemList tells a crawler the store is empty, and a product page that stops
+          # being cache-served is the price-rendering path silently going back to 428 ms.
+          $storeFail = @()
+          $storeHtml = ""
+          try {
+            $storeHtml = (Invoke-WebRequest -Uri "https://ilwirsports.app/store" -TimeoutSec 30 -UseBasicParsing).Content
+          } catch {
+            $storeFail += "store unreadable"
+          }
+          if ($storeHtml) {
+            $m = [regex]::Match($storeHtml, '"numberOfItems"\s*:\s*(\d+)')
+            if (-not $m.Success) { $storeFail += "no numberOfItems in store JSON-LD" }
+            elseif ([int]$m.Groups[1].Value -lt 6) { $storeFail += "numberOfItems=$($m.Groups[1].Value), expected at least 6" }
+            if ($storeHtml -match '"itemListElement"\s*:\s*\[\s*\]') { $storeFail += "itemListElement is empty" }
+          }
+          $prodUrl = "https://ilwirsports.app/product/ilwir-obsidian-energy"
+          $hashes = @()
+          $hit = $false
+          for ($i = 1; $i -le 8; $i++) {
+            $resp = $null
+            try { $resp = Invoke-WebRequest -Uri $prodUrl -TimeoutSec 30 -UseBasicParsing } catch { }
+            if ($resp) {
+              $bytes = [System.Text.Encoding]::UTF8.GetBytes($resp.Content)
+              $sha = [System.BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash($bytes)).Replace("-", "")
+              $hashes += $sha
+              if ($resp.Headers["x-ilwir-html-cache"] -eq "HIT") { $hit = $true }
+            }
+            if ($hit -and $hashes.Count -ge 2) { break }
+            Start-Sleep -Seconds 5
+          }
+          $distinct = @($hashes | Select-Object -Unique).Count
+          Write-Host "product cache: hit=$hit reads=$($hashes.Count) distinct_bodies=$distinct"
+          if (-not $hit) { $storeFail += "product page never reported a cache HIT" }
+          if ($distinct -gt 1) { $storeFail += "product page body changed between reads ($distinct distinct)" }
+          if ($storeFail.Count -gt 0) {
+            Write-Host "::error title=STORE ASSERTIONS FAILED::$($storeFail -join '; ')"
+            Write-Host "Rolling back to the previous Worker version."
+            npx --yes wrangler@4.176.0 rollback --name ilwirsports-9756ead5 --message "auto rollback: store assertions failed"
+            Write-Host "::error title=ROLLED BACK::store assertions failed - $($storeFail -join '; ')"
+            exit 1
+          }
+          Write-Host "store assertions passed"
           try {
             $v = Invoke-RestMethod -Uri "https://ilwirsports.app/version.json?smoke=$([guid]::NewGuid().ToString('N'))" -TimeoutSec 30
             Write-Host "served build: $($v.build)"
