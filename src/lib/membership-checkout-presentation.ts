@@ -16,8 +16,15 @@ export function membershipPlanButtonLabel(input:{isCurrent:boolean;payment:Membe
   if(input.payment!=="ready") return membershipPaymentLabel[input.payment];
   return input.actionLabel;
 }
+/**
+ * Caption under the tier avatar on the plan cards. Only the plan the member
+ * already holds is captioned; every other card is simply the plan it sells.
+ * "Preview" was a design-review word that reached the live purchase screen
+ * (22 Dec 2026), where it read as an unfinished feature on the row that takes
+ * money, so it is gone rather than gated.
+ */
 export function membershipPreviewLabel(isCurrent:boolean, label:string):string {
-  return (isCurrent?"Your plan":"Preview")+" · "+label;
+  return isCurrent ? "Your plan · "+label : label;
 }
 
 
