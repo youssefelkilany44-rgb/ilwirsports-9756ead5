@@ -28,7 +28,10 @@ export function isSitemapEligible(path: string): boolean {
   return bare === (path.replace(/\/+$/, "") || "/") || hasLocaleTwin(bare);
 }
 
-export function renderUrlset(entries: SitemapEntry[]): Response {
+export function renderUrlset(
+  entries: SitemapEntry[],
+  options?: { maxAgeSeconds?: number },
+): Response {
   const urls = entries.filter((e) => isSitemapEligible(e.path)).map((e) =>
     [
       `  <url>`,
@@ -57,7 +60,7 @@ export function renderUrlset(entries: SitemapEntry[]): Response {
   return new Response(xml, {
     headers: {
       "Content-Type": "application/xml",
-      "Cache-Control": "public, max-age=3600",
+      "Cache-Control": `public, max-age=${options?.maxAgeSeconds ?? 3600}`,
     },
   });
 }
