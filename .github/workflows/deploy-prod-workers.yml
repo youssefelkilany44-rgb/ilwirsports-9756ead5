@@ -57,7 +57,7 @@ jobs:
           HITPAY_SALT: ${{ secrets.HITPAY_SALT }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
         run: |
-          # All four are read at runtime by the Worker. Without the payment keys the
+          # All five are read at runtime by the Worker. Without the payment keys the
           # store boots and correctly refuses to take money, which is why /membership
           # showed "Checkout is paused" while public_payment_methods said enabled.
           # Fail loudly on an empty value rather than shipping a Worker that cannot charge.
@@ -187,9 +187,12 @@ jobs:
             $storeFail += "store unreadable"
           }
           if ($storeHtml) {
+            # An ItemList is a claim about the catalogue. Absent is honest (the page says
+            # nothing when both reads missed); zero is a lie that tells a crawler the shop is
+            # empty. So absence passes and only a zero or empty list fails - the 47,219-byte
+            # state that shipped on 2 of 4 samples on 22 Dec is exactly what this catches.
             $m = [regex]::Match($storeHtml, '"numberOfItems"\s*:\s*(\d+)')
-            if (-not $m.Success) { $storeFail += "no numberOfItems in store JSON-LD" }
-            elseif ([int]$m.Groups[1].Value -lt 6) { $storeFail += "numberOfItems=$($m.Groups[1].Value), expected at least 6" }
+            if ($m.Success -and [int]$m.Groups[1].Value -lt 6) { $storeFail += "numberOfItems=$($m.Groups[1].Value), expected at least 6 or no ItemList at all" }
             if ($storeHtml -match '"itemListElement"\s*:\s*\[\s*\]') { $storeFail += "itemListElement is empty" }
           }
           $prodUrl = "https://ilwirsports.app/product/ilwir-obsidian-energy"
