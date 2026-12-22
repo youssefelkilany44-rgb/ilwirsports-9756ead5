@@ -41,6 +41,9 @@ export const commerceCopy = {
     "cart.total": "Total",
     "cart.checkout": "Secure checkout",
     "cart.remove": "Remove item",
+    "cart.guestSaved": "Saved in this browser",
+    "cart.guestSavedNote": "One item, kept on this device only. It is not linked to an account.",
+    "cart.guestContinue": "Continue to checkout",
   },
   ms: {
     "commerce.quote.volume": "Diskaun kuantiti",
@@ -87,6 +90,9 @@ export const commerceCopy = {
     "cart.total": "Jumlah",
     "cart.checkout": "Daftar keluar selamat",
     "cart.remove": "Buang item",
+    "cart.guestSaved": "Disimpan dalam pelayar ini",
+    "cart.guestSavedNote": "Satu item, disimpan pada peranti ini sahaja. Ia tidak terikat pada akaun.",
+    "cart.guestContinue": "Teruskan ke pembayaran",
   },
   ar: {
     "commerce.quote.volume": "خصم الكمية",
@@ -127,6 +133,9 @@ export const commerceCopy = {
     "cart.total": "الإجمالي",
     "cart.checkout": "دفع آمن",
     "cart.remove": "إزالة المنتج",
+    "cart.guestSaved": "محفوظ في هذا المتصفح",
+    "cart.guestSavedNote": "عنصر واحد، محفوظ على هذا الجهاز فقط. غير مرتبط بأي حساب.",
+    "cart.guestContinue": "المتابعة إلى الدفع",
   },
   id: {
     "commerce.quote.volume": "Diskon jumlah",
@@ -172,6 +181,9 @@ export const commerceCopy = {
     "cart.total": "Total",
     "cart.checkout": "Pembayaran aman",
     "cart.remove": "Hapus barang",
+    "cart.guestSaved": "Disimpan di peramban ini",
+    "cart.guestSavedNote": "Satu item, hanya disimpan di perangkat ini. Tidak terhubung ke akun.",
+    "cart.guestContinue": "Lanjutkan ke pembayaran",
   },
   tr: {
     "commerce.quote.volume": "Adet indirimi",
@@ -214,6 +226,9 @@ export const commerceCopy = {
     "cart.total": "Toplam",
     "cart.checkout": "Güvenli ödeme",
     "cart.remove": "Ürünü kaldır",
+    "cart.guestSaved": "Bu tarayıcıda kayıtlı",
+    "cart.guestSavedNote": "Tek ürün, yalnızca bu cihazda saklanır. Bir hesaba bağlı değildir.",
+    "cart.guestContinue": "Ödemeye devam et",
   },
   ur: {
     "commerce.quote.volume": "تعداد پر رعایت",
@@ -259,6 +274,9 @@ export const commerceCopy = {
     "cart.total": "کل",
     "cart.checkout": "محفوظ ادائیگی",
     "cart.remove": "آئٹم ہٹائیں",
+    "cart.guestSaved": "اس براؤزر میں محفوظ",
+    "cart.guestSavedNote": "ایک آئٹم، صرف اس ڈیوائس پر محفوظ۔ کسی اکاؤنٹ سے منسلک نہیں۔",
+    "cart.guestContinue": "ادائیگی پر جائیں",
   },
   fr: {
     "commerce.quote.volume": "Remise sur quantité",
@@ -305,6 +323,9 @@ export const commerceCopy = {
     "cart.total": "Total",
     "cart.checkout": "Paiement sécurisé",
     "cart.remove": "Retirer l'article",
+    "cart.guestSaved": "Enregistré dans ce navigateur",
+    "cart.guestSavedNote": "Un article, conservé sur cet appareil uniquement. Il n'est lié à aucun compte.",
+    "cart.guestContinue": "Continuer vers le paiement",
   },
   zh: {
     "cart.loadError": "购物袋加载失败。",
@@ -325,5 +346,8 @@ export const commerceCopy = {
     "commerce.quote.volume": "数量折扣",
     "commerce.quote.welcome": "首购折扣",
     "commerce.quote.zeroTotal": "购物袋合计为零，请改为免费领取。",
+    "cart.guestSaved": "已保存在此浏览器",
+    "cart.guestSavedNote": "仅一件商品，只保存在此设备上，不与账户关联。",
+    "cart.guestContinue": "继续结账",
   },
 } as const;
