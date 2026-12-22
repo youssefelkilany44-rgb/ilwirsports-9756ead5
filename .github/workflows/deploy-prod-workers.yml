@@ -132,3 +132,54 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: 1f260a84e81abb00065b1be8053ef981
         run: npx --yes wrangler@4.176.0 deploy --name ilwirsports-9756ead5 --var SUPABASE_URL:https://lxocqxpbdedfnqkhuxco.supabase.co --var SUPABASE_PUBLISHABLE_KEY:sb_publishable_yYnTaGLuzSDoAtKQmIeukQ_B__nlCge --var SUPABASE_PROJECT_ID:lxocqxpbdedfnqkhuxco
+
+      # A deploy that publishes a Worker which throws on every request still looks green in
+      # this run; it only shows up when someone loads the site. On 22 Dec a build returned 500
+      # on every rendering route for eight minutes while /version.json kept answering 200, and
+      # nobody found out until a lane read the site by hand. So: after wrangler publishes, read
+      # the real site, fail loudly, and put the previous version back without being asked.
+      - name: Smoke check the served site
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 1f260a84e81abb00065b1be8053ef981
+        run: |
+          $ErrorActionPreference = "Continue"
+          $paths = @("/", "/store", "/blog/futsal-corner-kick-four-second-rule")
+          $failed = @()
+          $codes = @()
+          # The edge can still hold the previous version for a few seconds after publish, so
+          # sweep the three routes repeatedly before calling the build broken.
+          for ($attempt = 1; $attempt -le 8; $attempt++) {
+            $failed = @()
+            $codes = @()
+            foreach ($p in $paths) {
+              $url = "https://ilwirsports.app$p" + "?smoke=" + [guid]::NewGuid().ToString("N")
+              $code = 0
+              try {
+                $r = Invoke-WebRequest -Uri $url -Method Get -TimeoutSec 30 -UseBasicParsing -MaximumRedirection 5
+                $code = [int]$r.StatusCode
+              } catch {
+                try { $code = [int]$_.Exception.Response.StatusCode } catch { $code = 0 }
+              }
+              $codes += "$p=$code"
+              if ($code -ne 200) { $failed += $p }
+            }
+            Write-Host "attempt $attempt : $($codes -join '  ')"
+            if ($failed.Count -eq 0) { break }
+            if ($attempt -lt 8) { Start-Sleep -Seconds 15 }
+          }
+          if ($failed.Count -gt 0) {
+            Write-Host "::error title=SMOKE CHECK FAILED::not 200 after publish: $($failed -join ', ') - last codes: $($codes -join '  ')"
+            Write-Host "Rolling back to the previous Worker version."
+            npx --yes wrangler@4.176.0 rollback --name ilwirsports-9756ead5 --message "auto rollback: post-deploy smoke check failed"
+            $rb = $LASTEXITCODE
+            Write-Host "::error title=ROLLED BACK::wrangler rollback exited $rb - re-read the site before the next deploy."
+            exit 1
+          }
+          try {
+            $v = Invoke-RestMethod -Uri "https://ilwirsports.app/version.json?smoke=$([guid]::NewGuid().ToString('N'))" -TimeoutSec 30
+            Write-Host "served build: $($v.build)"
+          } catch {
+            Write-Host "::warning title=NO VERSION::version.json did not answer after a green smoke check"
+          }
+          Write-Host "smoke check passed: $($codes -join '  ')"
