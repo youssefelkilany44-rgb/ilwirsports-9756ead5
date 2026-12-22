@@ -30,7 +30,7 @@ describe("public article rendering", () => {
     const html = renderMd(MARKER_BODY);
     expect(html).toContain("5v5 at 8pm");
     expect(html).toContain("Court One, Cheras");
-    expect(html).toContain("<h2>Wednesday futsal in Cheras</h2>");
+    expect(html).toContain('<h2 id="wednesday-futsal-in-cheras" class="scroll-mt-28">Wednesday futsal in Cheras</h2>');
   });
 
   it("strips multi-line and single-line comments without eating the copy around them", () => {

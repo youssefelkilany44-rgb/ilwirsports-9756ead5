@@ -41,7 +41,7 @@ describe("article markdown: GFM tables", () => {
     expect(renderMd("Title line\n---\ntext")).not.toContain("<table");
     expect(renderMd("| a | b |\n|---|\n| 1 | 2 |")).not.toContain("<table");
     const html = renderMd("## Head\n\n- one\n- two\n\n**bold** [l](https://e.com)\n\n> quote");
-    expect(html).toContain("<h2>Head</h2>");
+    expect(html).toContain('<h2 id="head" class="scroll-mt-28">Head</h2>');
     expect(html).toContain("<ul><li>one</li><li>two</li></ul>");
     expect(html).toContain("<strong>bold</strong>");
     expect(html).toContain("<blockquote>");

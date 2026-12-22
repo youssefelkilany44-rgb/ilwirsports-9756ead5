@@ -30,7 +30,7 @@ describe("Spec036 / new shared editorial reader", () => {
     expect(html).toContain("<ul>");
     expect(html.match(/<li>/g)).toHaveLength(3);
     expect(html).toContain("<strong>The Signal Jersey</strong>");
-    expect(html).toContain("<h2>Size &amp; Fit</h2>");
+    expect(html).toContain('<h2 id="size-fit" class="scroll-mt-28">Size &amp; Fit</h2>');
     expect(html).not.toContain("<br");
     expect(html).toContain("</ul>");
   });
@@ -41,7 +41,7 @@ describe("Spec036 / new shared editorial reader", () => {
     expect(original).toContain(`# ${title}`);
     expect(viewOnly.startsWith("A match uniform")).toBe(true);
     expect(renderMd(viewOnly)).not.toContain("<h1>");
-    expect(renderMd(viewOnly)).toContain("<h2>Size &amp; Fit</h2>");
+    expect(renderMd(viewOnly)).toContain('<h2 id="size-fit" class="scroll-mt-28">Size &amp; Fit</h2>');
     expect(withoutRepeatedArticleTitle(original, "Different title")).toBe(original);
     expect(withoutRepeatedArticleTitle("## Intro\n\nText", "Intro")).toBe("## Intro\n\nText");
   });
