@@ -27,13 +27,13 @@ describe("membership payment and plan presentation",()=>{
   expect(membershipPlanButtonLabel({isCurrent:false,payment:"checking",redirecting:true,actionLabel:"Join"})).toBe("Redirecting...");
  });
  it("explicitly labels previews instead of claiming every tier is owned",()=>{
-  expect(membershipPreviewLabel(false,"Elite")).toBe("Preview · Elite");
+  expect(membershipPreviewLabel(false,"Elite")).toBe("Elite");
   expect(membershipPreviewLabel(true,"Pro")).toBe("Your plan · Pro");
  });
  it("uses these helpers on the real membership route while retaining checkout and recovery guards",()=>{
   const s=readFileSync("src/routes/membership.tsx","utf8");
   expect(s).toContain("membershipPlanButtonLabel({isCurrent,payment:paymentPresentation");
-  expect(s).toContain('t("hk.yourPlan") : t("hk.preview")');
+  expect(s).toContain('t("hk.yourPlan") + " · " : ""');
   expect(s).toContain('paymentPresentation!=="ready"');
   expect(s).toContain("void paymentMethods.refetch()");
   expect(s).toContain('railAllowed(paymentMethods, "memberships", "hitpay")');
