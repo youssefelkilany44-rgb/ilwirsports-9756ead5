@@ -103,19 +103,30 @@ function BillingPage() {
     staleTime: 60_000,
   });
 
+  // Same failure as the close button: a native confirm() that a browser can
+  // suppress leaves the member clicking a button that appears to do nothing.
+  // Turning off a renewal is the worst place to be unsure whether it worked, so
+  // the confirmation happens in the page and the refusal carries a retry.
+  const [confirmCancelAutoRenew, setConfirmCancelAutoRenew] = useState(false);
   const cancel = useMutation({
     mutationFn: (tier: "plus" | "pro" | "elite") => cancelFn({ data: { tier } }),
     onSuccess: () => {
+      setConfirmCancelAutoRenew(false);
       toast.success("Auto-renew turned off — perks remain until period end.");
       qc.invalidateQueries({ queryKey: ["my-membership-detail-billing"] });
       qc.invalidateQueries({ queryKey: ["my-membership-detail"] });
     },
-    onError: (e: any) =>
+    onError: (e: any, variables: "plus" | "pro" | "elite") => {
+      const providerRefused = String(e?.message ?? "").includes("provider_cancel_failed");
       toast.error(
-        String(e?.message ?? "").includes("provider_cancel_failed")
+        providerRefused
           ? "We could not confirm cancellation with the payment provider. Check billing or contact support before starting another subscription."
           : e?.message ?? "Could not cancel",
-      ),
+        providerRefused && variables
+          ? { action: { label: "Try again", onClick: () => cancel.mutate(variables) } }
+          : undefined,
+      );
+    },
   });
 
   // 2026-12-15: a pending row had no way out. A member who walked away from a
@@ -288,16 +299,38 @@ function BillingPage() {
           {tier && tier !== "free" ? "Change or upgrade plan →" : "See plans →"}
         </Link>
         {m && tier && tier !== "free" && !m.cancel_at_period_end && m.status === "active" && m.provider === "hitpay" && Boolean((m as any).recurring_billing_id) ? (
+          confirmCancelAutoRenew ? (
+            <div
+              data-testid="billing-cancel-confirm"
+              className="mt-3 flex flex-wrap items-center gap-2 rounded-md border border-white/15 px-3 py-2 text-xs text-mist"
+            >
+              Turn off auto-renew? You keep your perks until the period ends, and you can turn it back on anytime.
+              <button
+                type="button"
+                onClick={() => cancel.mutate(tier)}
+                disabled={cancel.isPending}
+                className="rounded-md border border-white/15 px-2 py-1 text-[11px] font-bold uppercase tracking-wide text-pearl hover:bg-white/10 disabled:opacity-60"
+              >
+                Yes, turn it off
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmCancelAutoRenew(false)}
+                disabled={cancel.isPending}
+                className="rounded-md border border-transparent px-2 py-1 text-[11px] font-bold uppercase tracking-wide text-mist hover:bg-white/10 disabled:opacity-60"
+              >
+                Keep auto-renew
+              </button>
+            </div>
+          ) : (
           <button
-            onClick={() => {
-              if (!confirm("Turn off auto-renew? You'll keep perks until the period ends.")) return;
-              cancel.mutate(tier);
-            }}
+            onClick={() => setConfirmCancelAutoRenew(true)}
             disabled={cancel.isPending}
             className="mt-3 rounded-md border border-white/15 px-3 py-1.5 text-xs font-bold hover:bg-white/10 disabled:opacity-60"
           >
             {t("membership.cancelAutoRenew")}
           </button>
+          )
         ) : null}
         {m?.cancel_at_period_end && m?.provider !== "gift" ? (
           <p className="mt-3 text-xs text-amber-200">{t("membership.autoRenewOff")}</p>
