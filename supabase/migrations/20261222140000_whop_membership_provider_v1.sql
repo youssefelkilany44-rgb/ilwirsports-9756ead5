@@ -13,6 +13,12 @@ BEGIN
   END IF;
 END $$;
 
+-- Why no partial unique index on memberships (user_id, tier) WHERE provider='whop':
+-- the live table already carries a table-level UNIQUE (user_id, tier), so a second
+-- row for the same user and tier cannot exist whatever the provider. A partial index
+-- would add nothing. The handler instead reads the row first and refuses (409) when
+-- it belongs to another provider, so a HitPay membership is never converted in place.
+--
 -- One row per Whop membership we have linked to a Supabase user.
 -- This is the idempotency anchor: a replayed webhook can only ever update one row.
 CREATE TABLE IF NOT EXISTS public.membership_whop_links (
@@ -29,7 +35,10 @@ CREATE TABLE IF NOT EXISTS public.membership_whop_links (
   raw jsonb,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (whop_membership_id)
+  UNIQUE (whop_membership_id),
+  -- One link row per user and tier: a cancel-and-resubscribe replaces the row
+  -- instead of leaving a second one that a renewal could attach to by accident.
+  UNIQUE (user_id, tier)
 );
 
 CREATE INDEX IF NOT EXISTS membership_whop_links_user_idx
