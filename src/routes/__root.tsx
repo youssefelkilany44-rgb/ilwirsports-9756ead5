@@ -34,6 +34,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { getPublishedBranding } from "@/lib/public-branding.functions";
 import { FALLBACK_PUBLIC_BRANDING, socialForRoute } from "@/lib/public-branding";
 import { withTimeout } from "@/lib/timeout";
+import { readEdgeCachedPublicSetting } from "@/lib/edge-public-settings.server";
 import { releaseOrphanedScrollLocks } from "@/lib/scroll-unlock";
 
 import { reportClientError } from "@/lib/error-reporter";
@@ -435,9 +436,20 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     // series added a full extra backend round trip to the SSR TTFB of every
     // tab, including Home and Sessions. Start both reads before awaiting either,
     // and bound each to 1500ms so a slow DB/network hiccup can never freeze app entry.
+    // Both reads keep their 1.5s bound and their fallback; the edge cache in
+    // front of them removes the database read from the critical path of the
+    // first request in a fresh isolate and the first after the 60s memo window.
     const [branding, adNetwork] = await Promise.all([
-      withTimeout(getPublishedBranding(), 1500, "root branding").catch(() => FALLBACK_PUBLIC_BRANDING),
-      withTimeout(getPublicAdProviderSettings(), 1500, "root ad settings").catch(() => DEFAULT_AD_PROVIDER_SETTINGS),
+      readEdgeCachedPublicSetting(
+        "root:branding",
+        () => withTimeout(getPublishedBranding(), 1500, "root branding"),
+        FALLBACK_PUBLIC_BRANDING,
+      ),
+      readEdgeCachedPublicSetting(
+        "root:ad-settings",
+        () => withTimeout(getPublicAdProviderSettings(), 1500, "root ad settings"),
+        DEFAULT_AD_PROVIDER_SETTINGS,
+      ),
     ]);
     return {
       ...locale,
