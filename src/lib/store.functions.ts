@@ -31,6 +31,13 @@ export const listProducts = createServerFn({ method: "GET" })
     //
     // Spec 015: ask for the capability columns, degrading to the base
     // projection when that migration has not been applied yet.
+    // Best sellers do not depend on the catalogue read, so start them first and
+    // await them after it. Same result set, one less sequential round trip
+    // (~300ms) in the storefront's chain. The no-op catch stops Node reporting
+    // an unhandled rejection while the catalogue read is still in flight; the
+    // await below still rethrows, exactly as before.
+    const bestSellersPromise = computeBestSellerIds(publicClient);
+    bestSellersPromise.catch(() => {});
     const rows = await readPublicProductRows<any>((columns) => {
       let q = publicClient.from(PUBLIC_PRODUCTS_VIEW).select(columns).limit(data.limit);
       if (data.q) q = q.ilike("title", `%${data.q}%`);
@@ -41,7 +48,7 @@ export const listProducts = createServerFn({ method: "GET" })
       return q;
     });
     const products = await hydratePublicProductChildren(publicClient, rows);
-    const bestSellers = await computeBestSellerIds(publicClient);
+    const bestSellers = await bestSellersPromise;
     return products.map((r: any) => {
       const total_stock = sumStock(r.product_variants);
       return {

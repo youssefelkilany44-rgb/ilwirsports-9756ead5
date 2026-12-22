@@ -142,31 +142,39 @@ export async function hydratePublicProductChildren<T extends AnyRow>(
   const readVariants = (columns: string) =>
     client.from(PUBLIC_PRODUCT_VARIANTS_VIEW).select(columns).in("product_id", ids);
 
-  // Images, packages and media slots all depend only on `ids`, so they ride one
-  // round trip instead of three. A round trip costs ~185ms whatever it carries,
-  // which is why this is the store's largest single win.
-  const { readPublicMediaSlots } = await import("./store/product-media-slots-reader.server");
-  const [images, packages, slots] = await Promise.all([
-    client.from(PUBLIC_PRODUCT_IMAGES_VIEW).select(PUBLIC_IMAGE_COLUMNS).in("product_id", ids),
-    client.from(PUBLIC_PRODUCT_PACKAGES_VIEW).select(PUBLIC_PACKAGE_COLUMNS).in("product_id", ids),
-    readPublicMediaSlots(client, ids),
-  ]);
-
-  // Prefer the sellable number. If migration 20260914050000 has not been applied
-  // yet the column is absent and PostgREST rejects the whole projection with a
-  // 400 — so retry WITHOUT it rather than taking the storefront down over a
-  // display field. `store-availability.ts` falls back to `stock` in that case,
-  // which reproduces the previous behaviour exactly. This makes the app correct
-  // before and after the migration, in either deploy order.
-  let variants = await readVariants(PUBLIC_VARIANT_COLUMNS_WITH_AVAILABILITY);
-  if (variants.error && isMissingColumnError(variants.error)) {
+  // Images, packages, media slots AND variants all depend only on `ids`, so they
+  // ride one round trip instead of four. A round trip costs ~185ms whatever it
+  // carries, which is why this is the store's largest single win.
+  //
+  // The variants read used to be awaited AFTER this block, so it paid a whole
+  // round trip of its own for the same ids — measured at ~300ms against the
+  // public view. It carries its retry INSIDE the promise, so the
+  // `available`-column fallback still costs a second attempt only when that
+  // migration is missing, never on the normal path.
+  const readVariantsWithFallback = async () => {
+    // Prefer the sellable number. If migration 20260914050000 has not been
+    // applied yet the column is absent and PostgREST rejects the whole
+    // projection with a 400 — so retry WITHOUT it rather than taking the
+    // storefront down over a display field. `store-availability.ts` falls back
+    // to `stock` in that case, which reproduces the previous behaviour exactly.
+    // This makes the app correct before and after the migration, in either
+    // deploy order.
+    const first = await readVariants(PUBLIC_VARIANT_COLUMNS_WITH_AVAILABILITY);
+    if (!first.error || !isMissingColumnError(first.error)) return first;
     console.warn(
       "[store] store_public_product_variants.available is missing; " +
         "apply 20260914050000_public_variant_available.sql. " +
         "Falling back to `stock`, which overstates availability.",
     );
-    variants = await readVariants(PUBLIC_VARIANT_COLUMNS);
-  }
+    return readVariants(PUBLIC_VARIANT_COLUMNS);
+  };
+  const { readPublicMediaSlots } = await import("./store/product-media-slots-reader.server");
+  const [images, packages, slots, variants] = await Promise.all([
+    client.from(PUBLIC_PRODUCT_IMAGES_VIEW).select(PUBLIC_IMAGE_COLUMNS).in("product_id", ids),
+    client.from(PUBLIC_PRODUCT_PACKAGES_VIEW).select(PUBLIC_PACKAGE_COLUMNS).in("product_id", ids),
+    readPublicMediaSlots(client, ids),
+    readVariantsWithFallback(),
+  ]);
 
   if (images.error) throw new PublicCatalogueError("product images", images.error.message);
   if (variants.error) throw new PublicCatalogueError("product variants", variants.error.message);

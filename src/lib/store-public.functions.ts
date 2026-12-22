@@ -251,20 +251,52 @@ export const getLiveStorefrontContent = createServerFn({ method: "GET" }).handle
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     // If a version is deployed, prefer its snapshot (frozen published content).
-    const { data: dep, error: deploymentError } = await supabaseAdmin
+    //
+    // ONE round trip, not two: `store_deployment.active_version_id` is a real FK
+    // to `store_versions(id)`, so PostgREST can embed the snapshot in the same
+    // response. A failed embed comes back as an ERROR (PGRST200, relationship
+    // not found), never as a silent null, so the original two-read path stays
+    // below as the fallback and behaviour is identical either way. Only the
+    // number of round trips changes: two reads of one snapshot was ~300ms of
+    // the storefront's deadline.
+    const embedded = await supabaseAdmin
       .from("store_deployment")
-      .select("active_version_id")
+      .select("active_version_id, store_versions(snapshot)")
       .maybeSingle();
 
-    if (deploymentError) return unavailable();
-    if (dep?.active_version_id) {
-      stage = "version";
-      const { data: ver, error: versionError } = await supabaseAdmin
-        .from("store_versions")
-        .select("snapshot")
-        .eq("id", dep.active_version_id)
+    let dep: any = embedded.data ?? null;
+    let deploymentError: any = embedded.error ?? null;
+    let versionError: any = null;
+    let snap: any = null;
+
+    if (deploymentError) {
+      // Fallback: the pre-existing two-read path, unchanged.
+      const legacy = await supabaseAdmin
+        .from("store_deployment")
+        .select("active_version_id")
         .maybeSingle();
-      const snap = ver?.snapshot ?? null;
+      dep = legacy.data ?? null;
+      deploymentError = legacy.error ?? null;
+      if (deploymentError) return unavailable();
+      if (dep?.active_version_id) {
+        stage = "version";
+        const { data: ver, error: verError } = await supabaseAdmin
+          .from("store_versions")
+          .select("snapshot")
+          .eq("id", dep.active_version_id)
+          .maybeSingle();
+        versionError = verError;
+        snap = ver?.snapshot ?? null;
+      }
+    } else if (dep?.active_version_id) {
+      stage = "version";
+      const embeddedVersion = Array.isArray(dep.store_versions)
+        ? dep.store_versions[0]
+        : dep.store_versions;
+      snap = embeddedVersion?.snapshot ?? null;
+    }
+
+    if (!deploymentError && dep?.active_version_id) {
       // A missing deployed version is unavailable, not an intentionally empty theme.
       if (versionError || !snap || typeof snap !== "object" || Array.isArray(snap))
         return unavailable();
@@ -339,5 +371,46 @@ export const getLiveStorefrontContent = createServerFn({ method: "GET" }).handle
     // Consumers report the safe failure stage through the existing load-error event.
     // Retain already projected sections without substituting snapshot products.
     return unavailable();
+  }
+});
+
+/**
+ * The crawlable product list — deliberately cheap.
+ *
+ * `/store` builds its CollectionPage / ItemList JSON-LD in `head()` from the
+ * products the route loader returned. When the full storefront projection
+ * misses its 1,500ms deadline the loader resolves `null`, and until now that
+ * left the structured data with `numberOfItems: 0` and an empty list on a 200
+ * response — the store telling a crawler it sells nothing, on the one URL
+ * search engines read first.
+ *
+ * This read is six plain columns off the same released view: no `metadata`
+ * jsonb (26.5KB of the projection's 38KB), no images, no variants, no
+ * hydration, no badges. Measured at the view's floor (~290-430ms) against the
+ * full projection's five sequential round trips. It never feeds the rendered
+ * grid; it exists only so the structured data can be truthful when the
+ * visitor-facing projection is slow.
+ */
+export const getStorefrontSeoProducts = createServerFn({ method: "GET" }).handler(async () => {
+  try {
+    const { getPublicStoreClient } = await import("@/lib/store-public-client.server");
+    const { PUBLIC_PRODUCTS_VIEW } = await import("@/lib/store-public-catalogue.server");
+    const { isPublicCatalogueEligible } = await import("@/lib/store-public-catalogue-eligibility");
+    const client = getPublicStoreClient();
+    const { data, error } = await client
+      .from(PUBLIC_PRODUCTS_VIEW)
+      .select("slug, title, price_cents, currency, thumb_url, preorder")
+      .order("created_at", { ascending: false })
+      .limit(50);
+    if (error) {
+      console.warn("[store] seo product list failed:", error.message);
+      return [];
+    }
+    return ((data ?? []) as Array<Record<string, any>>)
+      .filter(isPublicCatalogueEligible)
+      .filter((p) => typeof p?.slug === "string" && p.slug.length > 0);
+  } catch (e) {
+    console.warn("[store] seo product list threw:", (e as Error).message);
+    return [];
   }
 });
