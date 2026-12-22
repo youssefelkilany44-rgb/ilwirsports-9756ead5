@@ -1,6 +1,6 @@
 // Single source of truth for the storefront — rendered live (public) and preview (admin).
 // Never fork.
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -23,6 +23,7 @@ import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
 import { BackButton } from "@/components/navigation/BackButton";
 import { useIsAuthLapsed } from "@/lib/auth-lapse";
 import { useAuth } from "@/lib/auth";
+import { clearGuestBag, guestCheckoutHref, readGuestBag, type GuestBagLine } from "@/lib/guest-bag";
 import {useCustomerCommerceRealtime} from "@/hooks/use-customer-commerce-realtime";
 import { useOnceAction } from "@/hooks/use-once-action";
 import { getCart, updateCartItem } from "@/lib/cart.functions";
@@ -223,6 +224,14 @@ export function Cart({ source, mode, embedded = false }: CartProps) {
   const nav = useNavigate();
   const router = useRouter();
   const { user, authConfirmed, actorRevision } = useAuth();
+  // Guest bag: the single line a signed-out visitor last added, kept in this
+  // browser by useAddToCartFlow. Read only once auth has settled, so a
+  // signed-in customer never sees a guest line beside their real cart.
+  const [guestLine, setGuestLine] = useState<GuestBagLine | null>(null);
+  useEffect(() => {
+    if (!authConfirmed) return;
+    setGuestLine(user ? null : readGuestBag());
+  }, [authConfirmed, user]);
   const lapsed = useIsAuthLapsed();
   const actor = user?.id ?? null;
   useCustomerCommerceRealtime(source === "live" && authConfirmed ? actor : null, actorRevision);
@@ -335,6 +344,20 @@ export function Cart({ source, mode, embedded = false }: CartProps) {
     return active.reduce((a, b) => (b.percent > a.percent ? b : a));
   })();
   const level = rewards.data?.level ?? 0;
+  // One order discount applies per order, and the best one wins: commerce-quote
+  // pits member, welcome and promo against each other and keeps exactly one
+  // (src/lib/commerce-quote.ts, `winner`). So the level code is only worth
+  // advertising when applying it would actually beat what is already applied -
+  // on a first-purchase bag it ties the 10% welcome discount and changes
+  // nothing, and the old banner promised a saving that could not happen.
+  const appliedOrderDiscountPct = (() => {
+    const q = quoteQuery.data as { order_discounts?: { amount_cents?: number }[]; eligible_order_subtotal_cents?: number } | undefined;
+    const amount = (q?.order_discounts ?? []).reduce((sum, d) => sum + (d.amount_cents ?? 0), 0);
+    const base = q?.eligible_order_subtotal_cents ?? 0;
+    if (!amount || !base) return 0;
+    return Math.round((amount / base) * 100);
+  })();
+  const rewardWouldHelp = !!bestReward && bestReward.percent > appliedOrderDiscountPct;
 
   // STORE PASS H — GWP + volume tier offers, evaluated purely from the
   // current cart. The order-creation server fn re-computes authoritatively.
@@ -454,7 +477,11 @@ export function Cart({ source, mode, embedded = false }: CartProps) {
   const bagUnread = source === "live" && !bagKnown && !isError && !signedOutConfirmed;
   const bagRechecking = bagKnown && !isError && isFetching && (raw?.items?.length ?? 0) === 0;
 
-  if (isLoading || (source === "live" && authConfirmed === false) || bagUnread || bagRechecking) {
+  // A signed-out visitor whose bag is saved in this browser has something real
+  // to show, so the server-bag spinner must not hold the page for a query that
+  // cannot return their line. The gate still wins for anyone signed in.
+  const guestBagOnly = signedOutConfirmed && guestLine != null;
+  if (!guestBagOnly && (isLoading || (source === "live" && authConfirmed === false) || bagUnread || bagRechecking)) {
     return (
       <div
         data-testid="cart-loading"
@@ -554,7 +581,57 @@ export function Cart({ source, mode, embedded = false }: CartProps) {
         </div>
       </div>
 
-      {items.length === 0 ? (
+      {items.length === 0 && guestLine ? (
+        <div
+          data-testid="cart-guest-line"
+          className={`${embedded ? "mt-4 p-4" : "mt-10 p-6"} rounded-3xl border border-gold/30 bg-gradient-to-b from-card to-background`}
+        >
+          <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-gold/80">
+            {t("cart.guestSaved")}
+          </p>
+          <div className="mt-3 flex items-start gap-3">
+            {guestLine.imageUrl ? (
+              <img
+                src={guestLine.imageUrl}
+                alt=""
+                loading="lazy"
+                className="h-16 w-16 rounded-xl object-cover"
+              />
+            ) : null}
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-display text-sm font-semibold text-pearl">
+                {guestLine.title ?? guestLine.slug}
+              </p>
+              <p className="mt-1 text-xs text-mist">
+                {guestLine.qty} ×{" "}
+                {new Intl.NumberFormat("en-MY", {
+                  style: "currency",
+                  currency: guestLine.currency ?? "MYR",
+                }).format(((guestLine.priceCents ?? 0) * guestLine.qty) / 100)}
+              </p>
+            </div>
+          </div>
+          <p className="mt-3 text-xs text-mist">{t("cart.guestSavedNote")}</p>
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <Link
+              to={guestCheckoutHref(guestLine) as any}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow px-5 py-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-background"
+            >
+              {t("cart.guestContinue")} <ArrowRight className="h-3 w-3" />
+            </Link>
+            <button
+              type="button"
+              onClick={() => {
+                clearGuestBag();
+                setGuestLine(null);
+              }}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-border px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-mist hover:border-rose-400/40 hover:text-rose-400"
+            >
+              <Trash2 className="h-3 w-3" /> {t("cart.remove")}
+            </button>
+          </div>
+        </div>
+      ) : items.length === 0 ? (
         <div
           data-testid="cart-empty"
           className={`${embedded ? "mt-4 p-5" : "mt-10 p-10"} grid place-items-center rounded-3xl border border-gold/30 bg-gradient-to-b from-card to-background text-center`}
@@ -681,7 +758,7 @@ export function Cart({ source, mode, embedded = false }: CartProps) {
             );
           })}
 
-          {bestReward && (
+          {bestReward && rewardWouldHelp && (
             <div className="mt-5 flex items-start gap-3 rounded-2xl border border-gold/40 bg-gradient-to-r from-gold/10 via-gold/5 to-transparent p-3 text-pearl">
               <Gift className="mt-0.5 h-4 w-4 text-gold" />
               <p className="text-[12px] leading-snug">

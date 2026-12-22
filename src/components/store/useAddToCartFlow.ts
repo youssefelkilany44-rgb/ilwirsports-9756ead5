@@ -10,6 +10,7 @@ import { trackAddToCart } from "@/lib/commerce-events";
 import { catalogVariantItemId } from "@/lib/store-catalog-event-id";
 import { addPreviewCartItem } from "@/lib/store-preview.functions";
 import { saveGuestPersonalizationDraft } from "@/lib/guest-personalization-draft";
+import { writeGuestBag } from "@/lib/guest-bag";
 import type { CommerceLineRequest } from "@/lib/commerce-line-request";
 import type { StorefrontMode, StorefrontSource } from "./types";
 import { addToCartErrorMessage } from "./shopper-error-message";
@@ -163,6 +164,19 @@ export function useAddToCartFlow({ source, mode, user, navigate, qc }: AddToCart
           return { status: "failed", variantId };
         }
       }
+      // Keep the line in this browser before leaving for checkout, so a guest
+      // who abandons and comes back to /cart finds their bag instead of an
+      // empty page. Checkout still opens straight away: one fewer step is the
+      // better conversion, and the saved line is what makes the return honest.
+      writeGuestBag({
+        variantId,
+        slug,
+        qty: quantity ?? 1,
+        title: itemName ?? null,
+        priceCents: price ?? null,
+        currency: currency ?? null,
+        imageUrl: imageUrl ?? null,
+      });
       navigate({
         to: "/checkout/guest" as any,
         search: { variant: variantId, qty: quantity, slug, ...(draft ? { draft } : {}) } as any,

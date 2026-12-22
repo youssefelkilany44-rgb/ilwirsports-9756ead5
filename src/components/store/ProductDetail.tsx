@@ -829,21 +829,26 @@ function ProductDetailForActor({ slug, source, mode, initialProduct, initialRail
     [data?.product?.metadata, data?.product?.price_cents, variants],
   );
   // Fallback (no explicit size yet): first variant of the tapped package; for a
-  // quantity-break ladder the badged tier (e.g. "Most popular") so the
-  // highlighted deal is pre-selected; else variants[0]. `selected` below
-  // derives from this same value so the quote and the UI never disagree.
-  const badgeVariantId = quantityBreaks?.find((tier) => tier.badge)?.variantId;
+  // quantity-break ladder the single-piece tier (qty 1) so the price on screen
+  // is the entry price; else variants[0]. `selected` below derives from this
+  // same value so the quote and the UI never disagree.
+  // Default tier: the single-piece tier (qty 1), so the headline price and the
+  // buy button match the price the advert shows. The badged multi-pack stays a
+  // visible, one-tap option; it is simply no longer what a cold visitor lands
+  // on. Flip this back to `quantityBreaks?.find((tier) => tier.badge)?.variantId`
+  // to restore the badged-tier default.
+  const defaultTierVariantId =
+    (quantityBreaks?.find((tier) => tier.qty === 1) ?? quantityBreaks?.[0])?.variantId;
   const fallbackVariant =
     (packageCode ? variants.find((v) => v.product_packages?.code === packageCode) : undefined) ??
-    (badgeVariantId ? variants.find((v) => v.id === badgeVariantId) : undefined) ??
+    (defaultTierVariantId ? variants.find((v) => v.id === defaultTierVariantId) : undefined) ??
     variants[0];
-  // Quantity-break ladder: the badged tier (e.g. "Most popular") is the
-  // pre-selected deal, so treat it as the chosen variant until the shopper
-  // taps a different tier. Without this the ATC gates on an explicit pick and
-  // flashes a hidden size section (tier cards replace the size pills).
+  // Quantity-break ladder: the default tier is the chosen variant until the
+  // shopper taps a different tier. Without this the ATC gates on an explicit
+  // pick and flashes a hidden size section (tier cards replace the size pills).
   useEffect(() => {
-    if (!variantId && badgeVariantId) setVariantId(badgeVariantId);
-  }, [variantId, badgeVariantId]);
+    if (!variantId && defaultTierVariantId) setVariantId(defaultTierVariantId);
+  }, [variantId, defaultTierVariantId]);
   const quoteVariantId =
     variants.find((v) => v.id === variantId)?.id ??
     fallbackVariant?.id ??
