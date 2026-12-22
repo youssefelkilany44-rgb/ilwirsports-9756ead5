@@ -226,6 +226,32 @@ async function normalizeCatastrophicSsrResponse(
   return brandedErrorResponse();
 }
 
+
+/**
+ * HTML is built per deploy: its asset names change with every build and it
+ * carries no validator (no etag, no last-modified). With no directive at all a
+ * browser is free to reuse its copy heuristically, which is how a member can be
+ * shown a page from the previous build after a deploy. Every text/html response
+ * the Worker returns gets `no-store`, including error pages and 404s.
+ *
+ * The product-page Worker cache is the one HTML cache we want, and it owns its
+ * own header: it is stored with `public, max-age=0, s-maxage=...` and tagged
+ * `x-ilwir-html-cache`, so a response carrying that tag is passed through
+ * untouched and keeps winning for cookie-less requests.
+ */
+function noStoreHtml(response: Response): Response {
+  if (response.headers.has("x-ilwir-html-cache")) return response;
+  const contentType = (response.headers.get("content-type") ?? "").toLowerCase();
+  if (!contentType.startsWith("text/html")) return response;
+  const headers = new Headers(response.headers);
+  headers.set("cache-control", "no-store");
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     // Branded short links (e.g. /25-duas): instant 302 before any SSR work.
@@ -239,8 +265,8 @@ export default {
     const waitUntil = typeof runtimeContext?.waitUntil === "function"
       ? runtimeContext.waitUntil.bind(runtimeContext)
       : undefined;
-    return runWithRequestContext(waitUntil, () =>
-      withProductHtmlCache(request, runtimeContext, () => handleRequest(request, env, ctx)),
+    return runWithRequestContext(waitUntil, async () =>
+      noStoreHtml(await withProductHtmlCache(request, runtimeContext, () => handleRequest(request, env, ctx))),
     );
   },
 };
