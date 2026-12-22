@@ -71,7 +71,7 @@ export function describeProductContract(): string {
   return [
     "billing_model: free (price 0, no compare-at) or one_time (needs price_cents). Subscriptions are refused — memberships live in /admin/memberships.",
     ...CONTRACT_KINDS.map((kind) => `${kind}: ${PRODUCT_KIND_REQUIREMENTS[kind]}.`),
-    "Optional full-page fields: faq (up to 12 {q,a}), pillars ({iman, leadership, workrate, ikhlas, respect}), quantity_breaks ({tiers: >=2 unique-qty {sku, qty 1-50, badge?}}; skus must match variants added later), description_i18n / faq_i18n / pillars_i18n (maps keyed by locale: en, ms, ar, id, tr, ur, fr, zh).",
+    "Optional full-page fields: faq (up to 12 {q,a}), pillars ({iman, leadership, workrate, ikhlas, respect}), quantity_breaks ({tiers: >=2 unique-qty {sku, qty 1-50, badge?}}; skus must match variants added later), description_i18n / faq_i18n / pillars_i18n / benefits_i18n (maps keyed by locale: en, ms, ar, id, tr, ur, fr, zh).",
   ].join(" ");
 }
 
@@ -196,6 +196,10 @@ export const pillarsI18nField = localeRecord(
   z.record(z.string(), z.string().max(400)),
   "pillars_i18n",
 ).optional();
+export const benefitsI18nField = localeRecord(
+  z.array(z.string().min(1).max(200)).max(8),
+  "benefits_i18n",
+).optional();
 
 const commonFields = {
   // ── Spec 015 capability atoms (FR-A02) ────────────────────────────────────
@@ -226,6 +230,7 @@ const commonFields = {
   description_i18n: descriptionI18nField,
   faq_i18n: faqI18nField,
   pillars_i18n: pillarsI18nField,
+  benefits_i18n: benefitsI18nField,
   currency: z
     .string()
     .trim()
@@ -330,6 +335,7 @@ export function contractToProductFields(value: ProductCreateContract): Record<st
   if (value.description_i18n !== undefined) metadata.description_i18n = value.description_i18n;
   if (value.faq_i18n !== undefined) metadata.faq_i18n = value.faq_i18n;
   if (value.pillars_i18n !== undefined) metadata.pillars_i18n = value.pillars_i18n;
+  if (value.benefits_i18n !== undefined) metadata.benefits_i18n = value.benefits_i18n;
   if (Object.keys(metadata).length > 0) fields.metadata = metadata;
   // C2-07: an atom the contract accepts must reach the insert. Before this the
   // create tools validated these and then dropped them, so a product could be
