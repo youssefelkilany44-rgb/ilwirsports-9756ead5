@@ -130,11 +130,17 @@ function BillingPage() {
   // member needs, while "the provider did not answer" is a failure of ours.
   const closeFn = useServerFn(closeMembershipCheckoutIntent);
   const [closeNotice, setCloseNotice] = useState<
-    { tone: "info" | "error"; text: string } | null
+    { tone: "info" | "error"; text: string; action?: { label: string; onClick: () => void } } | null
   >(null);
+  // R196: the close action is confirmed in the page, not in a native confirm().
+  // A dialog the browser can suppress or the member can dismiss without reading
+  // made a refusal look like a dead button - the member clicked Close, nothing
+  // happened, and the reason never reached them.
+  const [pendingCloseId, setPendingCloseId] = useState<string | null>(null);
   const closeIntent = useMutation({
     mutationFn: (intentId: string) => closeFn({ data: { intent_id: intentId } }),
-    onSuccess: (res: { ok: boolean; reason?: string }) => {
+    onSuccess: (res: { ok: boolean; reason?: string }, intentId: string) => {
+      setPendingCloseId(null);
       if (res?.ok) {
         setCloseNotice({
           tone: "info",
@@ -144,9 +150,13 @@ function BillingPage() {
         return;
       }
       if (res?.reason === "checkout_live_at_provider") {
+        // No provider link: my_billing_history does not return a checkout_url, and
+        // a button that goes nowhere is worse than words. The way out is to finish
+        // or abandon that checkout at HitPay, then re-check from here.
         setCloseNotice({
           tone: "info",
-          text: "This checkout is still open at your payment provider, so it has to be finished or ended there first. Nothing here has changed.",
+          text: "This checkout is still open at HitPay. Finish it there, or abandon it there - starting a new one is blocked until it is gone. Nothing has changed here and you have not been charged by us.",
+          action: { label: "Check again", onClick: () => closeIntent.mutate(intentId) },
         });
         return;
       }
@@ -154,6 +164,7 @@ function BillingPage() {
         setCloseNotice({
           tone: "error",
           text: "We could not reach your payment provider, so nothing was changed. Try again in a minute.",
+          action: { label: "Try again", onClick: () => closeIntent.mutate(intentId) },
         });
         return;
       }
@@ -308,6 +319,17 @@ function BillingPage() {
             }`}
           >
             {closeNotice.text}
+            {closeNotice.action ? (
+              <button
+                type="button"
+                data-testid="billing-close-notice-action"
+                onClick={closeNotice.action.onClick}
+                disabled={closeIntent.isPending}
+                className="mt-2 rounded-md border border-white/15 px-2 py-1 text-[11px] font-bold uppercase tracking-wide text-pearl hover:bg-white/10 disabled:opacity-60"
+              >
+                {closeNotice.action.label}
+              </button>
+            ) : null}
           </p>
         ) : null}
         <ul className="divide-y divide-white/10">
@@ -331,19 +353,37 @@ function BillingPage() {
                       data-testid={`close-checkout-${row.id}`}
                       disabled={closeIntent.isPending}
                       onClick={() => {
-                        if (
-                          !confirm(
-                            "Close this unfinished checkout? The row stays on this page as abandoned. Nothing is charged.",
-                          )
-                        )
-                          return;
                         setCloseNotice(null);
-                        closeIntent.mutate((row as any).intent_id ?? row.id);
+                        setPendingCloseId((row as any).intent_id ?? row.id);
                       }}
                       className="rounded-md border border-white/15 px-2 py-1 text-[11px] font-bold uppercase tracking-wide text-mist hover:bg-white/10 disabled:opacity-60"
                     >
                       Close
                     </button>
+                  ) : null}
+                  {pendingCloseId === ((row as any).intent_id ?? row.id) ? (
+                    <span
+                      data-testid="billing-close-confirm"
+                      className="flex flex-wrap items-center gap-2 text-[11px] text-mist"
+                    >
+                      Close this unfinished checkout? The row stays here as abandoned, and nothing is charged.
+                      <button
+                        type="button"
+                        onClick={() => closeIntent.mutate((row as any).intent_id ?? row.id)}
+                        disabled={closeIntent.isPending}
+                        className="rounded-md border border-white/15 px-2 py-1 text-[11px] font-bold uppercase tracking-wide text-pearl hover:bg-white/10 disabled:opacity-60"
+                      >
+                        Yes, close
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPendingCloseId(null)}
+                        disabled={closeIntent.isPending}
+                        className="rounded-md border border-transparent px-2 py-1 text-[11px] font-bold uppercase tracking-wide text-mist hover:bg-white/10 disabled:opacity-60"
+                      >
+                        Cancel
+                      </button>
+                    </span>
                   ) : null}
                 </div>
               </li>
