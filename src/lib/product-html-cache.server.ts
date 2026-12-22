@@ -51,6 +51,20 @@ export function productHtmlCacheKey(request: Request): Request | null {
   return new Request(url.origin + url.pathname.replace(/\/$/, ""), { method: "GET" });
 }
 
+/**
+ * Edge keeps the copy, browsers must revalidate it.
+ *
+ * `s-maxage` is what makes the Worker's own cache and any shared cache hold the
+ * document; `max-age=0` plus `no-cache` is what stops a returning visitor's
+ * browser from reusing it. On 22 Dec 2026 a HIT left with `max-age=14400`
+ * because Cloudflare's Browser Cache TTL overrides the origin max-age, which
+ * means a customer could hold a four-hour-old price on the page that takes
+ * money. `no-cache` survives that override. The Worker cache stores on its own
+ * rules and ignores this header, so the edge copy still answers and a
+ * revalidating visitor gets a cache response rather than a render.
+ */
+const BROWSER_REVALIDATE = `public, max-age=0, no-cache, s-maxage=${PRODUCT_HTML_FRESH_SECONDS + PRODUCT_HTML_STALE_SECONDS}`;
+
 function cacheable(response: Response): boolean {
   return (
     response.status === 200 &&
@@ -67,6 +81,7 @@ function tag(
   const headers = new Headers(response.headers);
   headers.set("x-ilwir-html-cache", state);
   if (storeName) headers.set("x-ilwir-html-cache-store", storeName);
+  headers.set("cache-control", BROWSER_REVALIDATE);
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
@@ -74,10 +89,7 @@ async function store(cache: EdgeCache, key: Request, response: Response): Promis
   if (!cacheable(response)) return;
   const headers = new Headers(response.headers);
   headers.set(CACHED_AT, String(Date.now()));
-  headers.set(
-    "cache-control",
-    `public, max-age=0, s-maxage=${PRODUCT_HTML_FRESH_SECONDS + PRODUCT_HTML_STALE_SECONDS}`,
-  );
+  headers.set("cache-control", BROWSER_REVALIDATE);
   await cache.put(
     key,
     new Response(response.body, { status: response.status, statusText: response.statusText, headers }),
