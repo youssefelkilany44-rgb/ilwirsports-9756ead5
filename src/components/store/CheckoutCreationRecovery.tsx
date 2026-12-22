@@ -10,6 +10,7 @@ import {readForCustomer} from "@/lib/store/customer-read-scope";
 import {createFreeClaimScopedFetch} from "@/lib/store/free-claim-scoped-fetch";
 import {getMemberCheckoutRecoveryJourney} from "@/lib/orders.functions";
 import {getGuestCheckoutRecoveryJourney} from "@/lib/guest-checkout.functions";
+import {releaseAbandonedWelcomeClaim} from "@/lib/store/welcome-claim-release.functions";
 import {readCheckoutCreationIdentity,rememberCheckoutCreation,requireOriginalCheckoutCreationIdentity,ensureCheckoutCreationIdentity,retireCheckoutJourney,parkCheckoutForDifferentQuote,checkoutIdentityStorage,type StoredCheckoutCreation} from "@/lib/store/checkout-creation-identity";
 import {parseCheckoutJourneyReply,mayReenterOriginalCheckout,type CheckoutJourneyReply,type CheckoutRecoveryResult} from "@/lib/store/checkout-recovery-contract";
 import {formatPriceCents} from "@/lib/store-pricing";
@@ -26,12 +27,14 @@ export function useCheckoutCreationRecovery(enabled:boolean,scope:Scope,uncertai
  const [result,setResult]=useState<CheckoutRecoveryResult|null>(null);
  const [busy,setBusy]=useState(false);
  const [retired,setRetired]=useState(false);
+ const [starting,setStarting]=useState(false);
  const [settled,setSettled]=useState<CheckoutJourneyReply|null>(null);
  const [originalRequest,setOriginalRequest]=useState<CheckoutJourneyReply["original_request"]>(null);
  const autoChecked=useRef<string|null>(null);
  const running=useRef(false);
  const resumed=useRef<StoredCheckoutCreation|null>(null);
  const memberRead=useServerFn(getMemberCheckoutRecoveryJourney);
+ const releaseWelcomeClaim=useServerFn(releaseAbandonedWelcomeClaim);
  const guestRead=useServerFn(getGuestCheckoutRecoveryJourney);
  const storage=()=>checkoutIdentityStorage(guest);
  const assertCurrent=()=>{if(!isCurrent())throw Error("checkout_scope_changed");};
@@ -118,14 +121,28 @@ export function useCheckoutCreationRecovery(enabled:boolean,scope:Scope,uncertai
   if(!retireCheckoutJourney(storage(),actor,guest,stored,settled))return false;
   resumed.current=null;setStored(null);setSettled(null);setHeld(false);setRetired(true);return true;
  };
- const startDifferentPurchase=(nextQuoteHash:string)=>{
-  if(running.current||!stored||!isCurrent())return false;
+ const startDifferentPurchase=async(nextQuoteHash:string)=>{
+  // A second click while the first is still in flight is not a failure: the
+  // purchase the shopper asked for is already on its way.
+  if(running.current)return true;
+  if(!stored||!isCurrent())return false;
+  running.current=true;setStarting(true);
   try{
    if(!parkCheckoutForDifferentQuote(storage(),actor,guest,stored,result,nextQuoteHash))return false;
+   // Explicit abandonment. If a first-purchase welcome claim is still parked on
+   // the order being left behind, and the database would abandon that order right
+   // now, release the claim so this new checkout is quoted the discount. Failure
+   // here must never block the new checkout, so it is swallowed.
+   if(!guest&&stored.order_id){
+    try{await releaseWelcomeClaim({data:{order_id:stored.order_id}});}catch{/* the new checkout still proceeds */}
+   }
+   // The actor epoch moved under the await: do not retry in the old scope.
+   if(!isCurrent())return false;
    resumed.current=null;setStored(null);setResult(null);setOriginalRequest(null);setSettled(null);setHeld(false);setRetired(true);return true;
   }catch{return false;}
+  finally{running.current=false;setStarting(false);}
  };
- return {held,stored,storageFailed,result,busy,check,retrySame,identityForSubmit,guest,retired,originalRequest,settled,continueShopping,startDifferentPurchase};
+ return {held,stored,storageFailed,result,busy,starting,check,retrySame,identityForSubmit,guest,retired,originalRequest,settled,continueShopping,startDifferentPurchase};
 }
 
 type Recovery=ReturnType<typeof useCheckoutCreationRecovery>;
@@ -193,7 +210,7 @@ export function CheckoutCreationRecovery({recovery,onRetry,onReplay,onReplayKnow
    {differentQuote&&currentQuoteHash&&<div className="space-y-3 rounded-2xl border border-gold/30 bg-gold/[0.05] p-4">
     <h2 className="font-display text-base font-semibold text-pearl">New purchase</h2>
     <p className="text-sm text-mist">Continue with the items in your bag. Your previous order and payment stay unchanged.</p>
-    <button type="button" disabled={busy||replayBusy} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-gold px-4 font-semibold text-onyx focus-visible:outline focus-visible:outline-gold" onClick={()=>{if(recovery.startDifferentPurchase(currentQuoteHash))onRetry();else setKnownFailed(true);}}>Checkout new items <ArrowRight className="h-4 w-4" aria-hidden="true"/></button>
+    <button type="button" disabled={busy||replayBusy||recovery.starting} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-gold px-4 font-semibold text-onyx focus-visible:outline focus-visible:outline-gold" onClick={async()=>{if(await recovery.startDifferentPurchase(currentQuoteHash))onRetry();else setKnownFailed(true);}}>Checkout new items <ArrowRight className="h-4 w-4" aria-hidden="true"/></button>
    </div>}
    {stored&&result?.state==="unavailable"&&<button type="button" disabled={busy||replayBusy} className="min-h-11 rounded-xl border border-border px-4 text-sm" onClick={()=>{
      if(replayRunning.current)return;setReenter(false);setKnownFailed(false);setManualOverride(false);void recovery.check();
