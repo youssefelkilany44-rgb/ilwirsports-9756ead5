@@ -103,15 +103,40 @@ describe("product html edge cache", () => {
     }
   });
 
-  it("passes cookie, query and runtime-without-waitUntil requests straight through", async () => {
+  it("passes cookie and query requests straight through, and still caches when the runtime has no waitUntil", async () => {
     const cache = fakeCache();
     let renders = 0;
     const produce = async () => (renders++, html());
     const a = await withProductHtmlCache(get(P, { cookie: "a=b" }), ctx(), produce, cache);
-    const b = await withProductHtmlCache(get(P), null, produce, cache);
     expect(a.headers.get("x-ilwir-html-cache")).toBeNull();
-    expect(b.headers.get("x-ilwir-html-cache")).toBeNull();
-    expect(cache.map.size).toBe(0);
+    const b = await withProductHtmlCache(get(P), null, produce, cache);
+    expect(b.headers.get("x-ilwir-html-cache")).toBe("MISS");
+    expect(b.headers.get("x-ilwir-html-cache-store")).toBe("edge");
+    await new Promise((r) => setTimeout(r, 0));
+    const c = await withProductHtmlCache(get(P), null, produce, cache);
+    expect(c.headers.get("x-ilwir-html-cache")).toBe("HIT");
+    expect(cache.map.size).toBe(1);
     expect(renders).toBe(2);
+  });
+
+  it("serves from the in-process store when the runtime exposes no edge cache", async () => {
+    const saved = (globalThis as { caches?: unknown }).caches;
+    delete (globalThis as { caches?: unknown }).caches;
+    try {
+      let renders = 0;
+      const produce = async () => (renders++, html("local" + renders));
+      const url = P + "?utm_source=local-" + Math.random().toString(36).slice(2);
+      const first = await withProductHtmlCache(get(url), ctx(), produce);
+      expect(first.headers.get("x-ilwir-html-cache")).toBe("MISS");
+      expect(first.headers.get("x-ilwir-html-cache-store")).toBe("local");
+      await new Promise((r) => setTimeout(r, 0));
+      const second = await withProductHtmlCache(get(url), ctx(), produce);
+      expect(second.headers.get("x-ilwir-html-cache")).toBe("HIT");
+      expect(second.headers.get("x-ilwir-html-cache-store")).toBe("local");
+      expect(await second.text()).toBe("local1");
+      expect(renders).toBe(1);
+    } finally {
+      if (saved) (globalThis as { caches?: unknown }).caches = saved;
+    }
   });
 });
