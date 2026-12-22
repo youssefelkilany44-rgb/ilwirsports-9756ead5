@@ -59,9 +59,14 @@ function cacheable(response: Response): boolean {
   );
 }
 
-function tag(response: Response, state: "HIT" | "STALE" | "MISS"): Response {
+function tag(
+  response: Response,
+  state: "HIT" | "STALE" | "MISS" | "SKIP",
+  storeName?: "edge" | "local",
+): Response {
   const headers = new Headers(response.headers);
   headers.set("x-ilwir-html-cache", state);
+  if (storeName) headers.set("x-ilwir-html-cache-store", storeName);
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
@@ -79,6 +84,67 @@ async function store(cache: EdgeCache, key: Request, response: Response): Promis
   );
 }
 
+/**
+ * In-process fallback store.
+ *
+ * The Worker's own `caches.default` is the right home for this on Cloudflare,
+ * but the published site does not always run on a runtime that exposes it. The
+ * previous guard (`if (!key || !cache || !waitUntil) return produce()`) then
+ * handed the render straight back: no cache, no header, no log. The cache could
+ * be dead in production while every unit test passed, which is exactly what the
+ * live site showed on 22 Dec 2026 (five product requests, no
+ * `x-ilwir-html-cache` header on any of them, 1.9-5.5 s to first byte each).
+ *
+ * This store keeps the same freshness rules in process memory so the cache does
+ * something on any runtime, and `x-ilwir-html-cache-store` now names which store
+ * answered, so a dead edge cache is visible from a single curl.
+ */
+export const PRODUCT_HTML_LOCAL_MAX_ENTRIES = 48;
+
+type LocalEntry = {
+  at: number;
+  status: number;
+  statusText: string;
+  headers: Headers;
+  body: ArrayBuffer;
+};
+
+const localEntries = new Map<string, LocalEntry>();
+
+export function localProductHtmlCache(): EdgeCache {
+  return {
+    async match(request: Request) {
+      const entry = localEntries.get(request.url);
+      if (!entry) return undefined;
+      const headers = new Headers(entry.headers);
+      headers.set(CACHED_AT, String(entry.at));
+      return new Response(entry.body.slice(0), {
+        status: entry.status,
+        statusText: entry.statusText,
+        headers,
+      });
+    },
+    async put(request: Request, response: Response) {
+      const body = await response.arrayBuffer();
+      const headers = new Headers(response.headers);
+      const at = Number(headers.get(CACHED_AT) ?? 0) || Date.now();
+      localEntries.delete(request.url);
+      localEntries.set(request.url, {
+        at,
+        status: response.status,
+        statusText: response.statusText,
+        headers,
+        body,
+      });
+      while (localEntries.size > PRODUCT_HTML_LOCAL_MAX_ENTRIES) {
+        const oldest = localEntries.keys().next().value;
+        if (oldest === undefined) break;
+        localEntries.delete(oldest);
+      }
+    },
+  };
+}
+
 export async function withProductHtmlCache(
   request: Request,
   ctx: WaitUntilCtx,
@@ -86,22 +152,25 @@ export async function withProductHtmlCache(
   cacheOverride?: EdgeCache,
 ): Promise<Response> {
   const key = productHtmlCacheKey(request);
-  const cache = cacheOverride ?? ((globalThis as { caches?: { default?: EdgeCache } }).caches?.default ?? null);
+  if (!key) return produce();
   const waitUntil = typeof ctx?.waitUntil === "function" ? ctx.waitUntil.bind(ctx) : null;
-  if (!key || !cache || !waitUntil) return produce();
+  const edge = cacheOverride ?? ((globalThis as { caches?: { default?: EdgeCache } }).caches?.default ?? null);
+  const storeName: "edge" | "local" = edge ? "edge" : "local";
+  const cache = edge ?? localProductHtmlCache();
+  const refresh = (fresh: Promise<Response>) => {
+    const job = fresh.then((r) => store(cache, key, r)).catch(() => undefined);
+    if (waitUntil) waitUntil(job);
+    else void job;
+  };
 
   try {
     const hit = await cache.match(key);
     if (hit) {
       const ageSeconds = (Date.now() - Number(hit.headers.get(CACHED_AT) ?? 0)) / 1000;
-      if (ageSeconds < PRODUCT_HTML_FRESH_SECONDS) return tag(hit, "HIT");
+      if (ageSeconds < PRODUCT_HTML_FRESH_SECONDS) return tag(hit, "HIT", storeName);
       if (ageSeconds < PRODUCT_HTML_FRESH_SECONDS + PRODUCT_HTML_STALE_SECONDS) {
-        waitUntil(
-          produce()
-            .then((fresh) => store(cache, key, fresh))
-            .catch(() => undefined),
-        );
-        return tag(hit, "STALE");
+        refresh(produce());
+        return tag(hit, "STALE", storeName);
       }
     }
   } catch {
@@ -109,8 +178,7 @@ export async function withProductHtmlCache(
   }
 
   const response = await produce();
-  if (!cacheable(response)) return response;
-  const forCache = response.clone();
-  waitUntil(store(cache, key, forCache).catch(() => undefined));
-  return tag(response, "MISS");
+  if (!cacheable(response)) return tag(response, "SKIP", storeName);
+  refresh(Promise.resolve(response.clone()));
+  return tag(response, "MISS", storeName);
 }
