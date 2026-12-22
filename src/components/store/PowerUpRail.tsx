@@ -108,7 +108,7 @@ function PowerUpCard({
   mode: StorefrontMode;
 }) {
   const { t } = useI18n();
-  const { user } = useAuth();
+  const { user, authConfirmed } = useAuth();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const btnRef = useRef<HTMLButtonElement | null>(null);
@@ -134,7 +134,14 @@ function PowerUpCard({
   // XP boosts are account-bound (XP is granted to a user) and the guest
   // checkout can't resolve a non-Home-Kit slug (launch lock) — so a guest must
   // sign in first rather than being sent to guest checkout.
-  const isGuest = source === "live" && mode === "real" && !user;
+  //
+  // A missing user is NOT a guest until the auth client has actually answered:
+  // `loading` cannot carry this, because the 1200 ms watchdog turns "unknown"
+  // into "not loading". On 22 Dec 2026 a signed-in customer saw these cards say
+  // "Sign in to activate" for more than ten seconds for exactly that reason.
+  // `authConfirmed` is the only signal that separates the two states.
+  const authUnknown = !user && !authConfirmed;
+  const isGuest = source === "live" && mode === "real" && !user && authConfirmed;
 
   const buy = async (rect?: DOMRect | null) => {
     if (soldOut) return;
@@ -199,10 +206,10 @@ function PowerUpCard({
           <button
             ref={btnRef}
             type="button"
-            disabled={isPending}
+            disabled={isPending || authUnknown}
             // PHD5-006 — no aria-label: the visible text (Boost / Sign in to
             // activate / Added) is the accessible name (WCAG 2.5.3).
-            aria-busy={isPending}
+            aria-busy={isPending || authUnknown}
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();
@@ -217,7 +224,7 @@ function PowerUpCard({
             ) : (
               <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
             )}
-            {added ? "Added" : isGuest ? "Sign in to activate" : "Boost"}
+            {added ? "Added" : authUnknown ? "" : isGuest ? "Sign in to activate" : "Boost"}
           </button>
         )}
       </div>
