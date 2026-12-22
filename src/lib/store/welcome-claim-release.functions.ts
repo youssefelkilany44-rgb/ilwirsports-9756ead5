@@ -47,6 +47,11 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
  * table (20260906110000_commerce_quote_snapshot.sql:14).
  */
 const ReleaseInput = z.object({ order_id: z.string().uuid() });
+// order_id is validated but deliberately NOT used for the match: the claim is
+// read by user_id, and the release is keyed to the order the claim actually
+// sits on. Wiring this argument back into the lookup reintroduces the defect
+// fixed on 2026-12-22 - the claim lives on an earlier order, so matching on the
+// order the shopper just left finds nothing and every checkout stays full price.
 
 export type WelcomeClaimRelease = { released: boolean; reason: string };
 
