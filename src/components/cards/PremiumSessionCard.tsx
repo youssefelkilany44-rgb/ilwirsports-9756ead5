@@ -764,7 +764,11 @@ function PremiumSessionCardImpl({
                 <span className="ml-1 text-[10px] text-mist">{formatTimeZone(s.start_at)}</span>
               </span>
               <span className="text-[10px] uppercase tracking-[0.2em] text-mist">
-                {relativeStart(s.start_at, t)}
+                {isPast
+                  ? s.status === "cancelled"
+                    ? t("sessions.status.cancelled")
+                    : t("sessions.status.ended")
+                  : relativeStart(s.start_at, t)}
               </span>
             </p>
           </div>
@@ -786,10 +790,14 @@ function PremiumSessionCardImpl({
               aria-live="polite"
               aria-atomic="true"
               aria-label={
-                showSpotsOpen ? t("sessions.card.spotsOpen") : full ? t("sessions.card.fullAria") : t("sessions.card.slotsLeftAria", { count: remaining })
+                isPast
+                  ? t("sessions.card.joinedAria", { count: taken, total })
+                  : showSpotsOpen ? t("sessions.card.spotsOpen") : full ? t("sessions.card.fullAria") : t("sessions.card.slotsLeftAria", { count: remaining })
               }
             >
-              {showSpotsOpen ? t("sessions.card.spotsOpen") : full ? t("sessions.card.full") : t("sessions.card.left", { count: remaining })}
+              {isPast
+                ? `${taken}/${hasCapacity ? total : "—"}`
+                : showSpotsOpen ? t("sessions.card.spotsOpen") : full ? t("sessions.card.full") : t("sessions.card.left", { count: remaining })}
             </motion.span>
           </div>
         </div>
