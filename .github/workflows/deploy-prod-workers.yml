@@ -48,38 +48,6 @@ jobs:
           $j | ConvertTo-Json -Depth 20 | Set-Content $p -Encoding utf8
           Get-Content $p
 
-      - name: Set the service-role and payment secrets on the Worker
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: 1f260a84e81abb00065b1be8053ef981
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          HITPAY_API_KEY: ${{ secrets.HITPAY_API_KEY }}
-          HITPAY_SALT: ${{ secrets.HITPAY_SALT }}
-          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
-        run: |
-          # All five are read at runtime by the Worker. Without the payment keys the
-          # store boots and correctly refuses to take money, which is why /membership
-          # showed "Checkout is paused" while public_payment_methods said enabled.
-          # Fail loudly on an empty value rather than shipping a Worker that cannot charge.
-          $pairs = @(
-            @{ Name = "SUPABASE_SERVICE_ROLE_KEY"; Value = $env:SUPABASE_SERVICE_ROLE_KEY },
-            @{ Name = "HITPAY_API_KEY"; Value = $env:HITPAY_API_KEY },
-            @{ Name = "HITPAY_SALT"; Value = $env:HITPAY_SALT },
-            @{ Name = "RESEND_API_KEY"; Value = $env:RESEND_API_KEY },
-            # Turnstile is the bot check in front of every sign-in, sign-up and OTP request.
-            # On 22 Dec 2026 the Worker was found without it and every auth attempt failed with
-            # captcha_not_configured - staff and members alike - while every public route stayed
-            # green. Setting it here means the deploy either restores it or fails before shipping.
-            @{ Name = "TURNSTILE_SECRET_KEY"; Value = $env:TURNSTILE_SECRET_KEY }
-          )
-          foreach ($p in $pairs) {
-            if ([string]::IsNullOrWhiteSpace($p.Value)) { Write-Error "$($p.Name) is not set in the repo secrets"; exit 1 }
-            Write-Host "setting $($p.Name) on ilwirsports-9756ead5"
-            $p.Value | npx --yes wrangler@4.176.0 secret put $($p.Name) --name ilwirsports-9756ead5
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          }
-
       # Privilege drift gate. This project has had it twice: the October hardening migration
       # revoked EXECUTE from anon and authenticated on 29 SECURITY DEFINER functions, and 10 of
       # them still granted it until 21 Dec 2026 - including create_order_refund_reversal and
@@ -138,6 +106,38 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: 1f260a84e81abb00065b1be8053ef981
         run: npx --yes wrangler@4.176.0 deploy --name ilwirsports-9756ead5 --var SUPABASE_URL:https://lxocqxpbdedfnqkhuxco.supabase.co --var SUPABASE_PUBLISHABLE_KEY:sb_publishable_yYnTaGLuzSDoAtKQmIeukQ_B__nlCge --var SUPABASE_PROJECT_ID:lxocqxpbdedfnqkhuxco
+
+      - name: Set the service-role and payment secrets on the Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 1f260a84e81abb00065b1be8053ef981
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          HITPAY_API_KEY: ${{ secrets.HITPAY_API_KEY }}
+          HITPAY_SALT: ${{ secrets.HITPAY_SALT }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
+        run: |
+          # All five are read at runtime by the Worker. Without the payment keys the
+          # store boots and correctly refuses to take money, which is why /membership
+          # showed "Checkout is paused" while public_payment_methods said enabled.
+          # Fail loudly on an empty value rather than shipping a Worker that cannot charge.
+          $pairs = @(
+            @{ Name = "SUPABASE_SERVICE_ROLE_KEY"; Value = $env:SUPABASE_SERVICE_ROLE_KEY },
+            @{ Name = "HITPAY_API_KEY"; Value = $env:HITPAY_API_KEY },
+            @{ Name = "HITPAY_SALT"; Value = $env:HITPAY_SALT },
+            @{ Name = "RESEND_API_KEY"; Value = $env:RESEND_API_KEY },
+            # Turnstile is the bot check in front of every sign-in, sign-up and OTP request.
+            # On 22 Dec 2026 the Worker was found without it and every auth attempt failed with
+            # captcha_not_configured - staff and members alike - while every public route stayed
+            # green. Setting it here means the deploy either restores it or fails before shipping.
+            @{ Name = "TURNSTILE_SECRET_KEY"; Value = $env:TURNSTILE_SECRET_KEY }
+          )
+          foreach ($p in $pairs) {
+            if ([string]::IsNullOrWhiteSpace($p.Value)) { Write-Error "$($p.Name) is not set in the repo secrets"; exit 1 }
+            Write-Host "setting $($p.Name) on ilwirsports-9756ead5"
+            $p.Value | npx --yes wrangler@4.176.0 secret put $($p.Name) --name ilwirsports-9756ead5
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
 
       # A deploy that publishes a Worker which throws on every request still looks green in
       # this run; it only shows up when someone loads the site. On 22 Dec a build returned 500
