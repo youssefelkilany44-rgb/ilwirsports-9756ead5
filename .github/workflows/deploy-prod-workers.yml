@@ -56,6 +56,7 @@ jobs:
           HITPAY_API_KEY: ${{ secrets.HITPAY_API_KEY }}
           HITPAY_SALT: ${{ secrets.HITPAY_SALT }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
         run: |
           # All five are read at runtime by the Worker. Without the payment keys the
           # store boots and correctly refuses to take money, which is why /membership
@@ -65,7 +66,12 @@ jobs:
             @{ Name = "SUPABASE_SERVICE_ROLE_KEY"; Value = $env:SUPABASE_SERVICE_ROLE_KEY },
             @{ Name = "HITPAY_API_KEY"; Value = $env:HITPAY_API_KEY },
             @{ Name = "HITPAY_SALT"; Value = $env:HITPAY_SALT },
-            @{ Name = "RESEND_API_KEY"; Value = $env:RESEND_API_KEY }
+            @{ Name = "RESEND_API_KEY"; Value = $env:RESEND_API_KEY },
+            # Turnstile is the bot check in front of every sign-in, sign-up and OTP request.
+            # On 22 Dec 2026 the Worker was found without it and every auth attempt failed with
+            # captcha_not_configured - staff and members alike - while every public route stayed
+            # green. Setting it here means the deploy either restores it or fails before shipping.
+            @{ Name = "TURNSTILE_SECRET_KEY"; Value = $env:TURNSTILE_SECRET_KEY }
           )
           foreach ($p in $pairs) {
             if ([string]::IsNullOrWhiteSpace($p.Value)) { Write-Error "$($p.Name) is not set in the repo secrets"; exit 1 }
