@@ -74,6 +74,33 @@ function renderTable(header: string[], aligns: TableAlign[], rows: string[][]): 
   return `<div class="ilwir-reading-table" role="region" aria-label="Table" tabindex="0"><table><thead><tr>${head}</tr></thead>${body ? `<tbody>${body}</tbody>` : ""}</table></div>`;
 }
 
+/** Heading text with inline Markdown and any HTML removed, for the anchor. */
+export function headingPlainText(source: string): string {
+  return source
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/<[^>]*>/g, "")
+    .replace(/[*_`~]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Anchor for a heading, GitHub style: lower case, punctuation dropped, spaces
+ * to hyphens, letters of any script kept so a Chinese heading still gets an
+ * anchor. Until 22 Dec 2026 no heading carried an id at all, so no #fragment on
+ * the site could land anywhere.
+ */
+export function headingSlug(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s-]/gu, "")
+    .trim()
+    .replace(/\s+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
 /** Render headings, paragraphs, semantic lists and quotations without raw HTML. */
 export function renderMd(md: string, options: { documentHasTitleH1?: boolean } = {}): string {
   const lines = stripInternalComments(md).replace(/\r\n?/g, "\n").split("\n");
@@ -81,6 +108,21 @@ export function renderMd(md: string, options: { documentHasTitleH1?: boolean } =
   // Keep every author-owned heading, but demote heading levels ONLY when this
   // body contains its own Markdown H1. A body starting at H2 stays untouched.
   const headingOffset = options.documentHasTitleH1 && lines.some((line) => /^ {0,3}#\s+/.test(line)) ? 1 : 0;
+  // Every heading gets its own anchor, and an alias for the part of the title
+  // before a colon: a reader linking "#double-touch" expects the section called
+  // "The double touch: why the one-two fails". Ids are unique per document.
+  const usedHeadingIds = new Set<string>();
+  const claimHeadingId = (base: string): string => {
+    const slug = base || "section";
+    let id = slug;
+    let n = 2;
+    while (usedHeadingIds.has(id)) {
+      id = `${slug}-${n}`;
+      n += 1;
+    }
+    usedHeadingIds.add(id);
+    return id;
+  };
   const out: string[] = [];
   let paragraph: string[] = [];
   let list: { tag: "ul" | "ol"; items: string[] } | null = null;
@@ -130,7 +172,17 @@ export function renderMd(md: string, options: { documentHasTitleH1?: boolean } =
     if (heading) {
       flushAll();
       const level = Math.min(6, heading[1].length + headingOffset);
-      out.push(`<h${level}>${inlineMd(heading[2])}</h${level}>`);
+      const text = headingPlainText(heading[2]);
+      const id = claimHeadingId(headingSlug(text));
+      const cut = text.search(/[:\u2013\u2014]/);
+      const head = cut > 0
+        ? headingSlug(text.slice(0, cut).replace(/^(the|a|an)\s+/i, ""))
+        : "";
+      const alias = head && head !== id && !usedHeadingIds.has(head) ? head : "";
+      if (alias) usedHeadingIds.add(alias);
+      out.push(
+        `${alias ? `<span id="${alias}" aria-hidden="true"></span>` : ""}<h${level} id="${id}" class="scroll-mt-28">${inlineMd(heading[2])}</h${level}>`,
+      );
       continue;
     }
     if (dividerRe.test(raw)) { flushAll(); out.push("<hr />"); continue; }
