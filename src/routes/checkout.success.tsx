@@ -41,6 +41,7 @@ import type { HashedCommerceQuote } from "@/lib/commerce-quote";
 import type { ProductCustomizationSnapshot } from "@/lib/product-personalization";
 import { usePaidOrderBoostSync } from "@/components/store/BoostBanner";
 import { useAuth } from "@/lib/auth";
+import { clearGuestBag } from "@/lib/guest-bag";
 import {useIsAuthLapsed} from "@/lib/auth-lapse";
 import {authBoot} from "@/lib/auth-boot";
 import {customerReadKey,readForCustomer} from "@/lib/store/customer-read-scope";
@@ -449,12 +450,17 @@ function SuccessPage() {
     }
   };
 
+  // A guest who has actually paid must not come back to a line saved in this
+  // browser: the bag they were shown is now an order. Cleared only once a paid
+  // receipt has loaded - never on a bare visit to this URL, and never after a
+  // failed payment, where the saved line is still the shopper's bag.
   useEffect(() => {
     if (!order_id || !purchaseOrder) return;
     const status = String(purchaseOrder.payment_status ?? purchaseOrder.status ?? "").toLowerCase();
     if (status !== "paid" && status !== "succeeded") return;
     // Explicit sandbox payments never count as live ad or GA4 purchases.
     if (orderPaymentMode(purchaseOrder) === "sandbox") return;
+    clearGuestBag();
     // A historical order without authoritative variant-to-product mapping
     // cannot claim an attributed Purchase with invented catalog identifiers.
     // Do not consume the server event claim if any item is unaddressable.
