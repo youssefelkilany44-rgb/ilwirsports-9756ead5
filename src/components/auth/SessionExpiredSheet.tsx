@@ -10,6 +10,7 @@ import {
   SheetDescription,
 } from "@/components/ui/sheet";
 import { supabase } from "@/integrations/supabase/client";
+import { APPLE_SIGN_IN_ENABLED } from "@/lib/auth-provider-availability";
 import { lovable } from "@/integrations/lovable";
 import { clearAuthLapse } from "@/lib/auth-lapse";
 import { reportClientError } from "@/lib/error-reporter";
@@ -207,6 +208,7 @@ export function SessionExpiredSheet() {
           >
             Continue with Google
           </button>
+          {APPLE_SIGN_IN_ENABLED && (
           <button
             type="button"
             data-testid="session-expired-apple-btn"
@@ -216,6 +218,7 @@ export function SessionExpiredSheet() {
           >
             Continue with Apple
           </button>
+          )}
         </div>
 
         <button
