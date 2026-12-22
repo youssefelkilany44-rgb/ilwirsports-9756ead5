@@ -24,6 +24,9 @@ Example checkout configurations (metadata `{source: ilwir_web, tier}`, redirect 
 
 Per-buyer checkouts are created at runtime by `createWhopCheckout()` in
 `src/lib/whop.server.ts`, because the Supabase user id has to travel in `metadata`.
+The three `ch_` links above are examples for testing the API only: a payment made through
+one of them carries no user id, so the webhook refuses it with 400 `payment_unattributed`
+rather than granting access to nobody. Selling goes through the app-created configuration.
 
 ## Webhook
 
@@ -65,6 +68,7 @@ WHOP_PLAN_PLUS=plan_8tQn4MmBinkrV
 WHOP_PLAN_PRO=plan_1iOxJJMjdcsPu
 WHOP_PLAN_ELITE=plan_ZizWVY86ApSTB
 WHOP_API_VERSION=2026-12-18
+WHOP_ACCOUNT_ID=biz_Zp2HvlKunbLxyr   # events from any other business are refused
 ```
 
 ## Not done
@@ -85,7 +89,10 @@ Yes. Read from the packages themselves (`@whop/elements-react` 1.10.0, `@whop/el
   It renders in an iframe on our page, not a redirect.
 - It takes `plan` (a `plan_` id), `items` (several plans), or `checkoutConfiguration`
   (a `ch_` id, which seeds its own metadata, affiliate code, redirect and payment methods).
-- **Per-buyer metadata: yes.** `metadata` is a first-class option, up to 40 string pairs,
+- **Per-buyer metadata: yes**, and it is used for identity only: the handler derives the
+  tier from the plan id (`whopTierForPlan`) and rejects an unknown plan, so a browser
+  that sends `tier: "elite"` on the plus checkout gets a 400, not elite.
+  Per-buyer metadata itself: `metadata` is a first-class option, up to 40 string pairs,
   recorded against the order and read back on the payment. It is set at create only.
   A `ch_` configuration can carry it too, and an option passed beside a configuration
   wins field by field. So the Supabase user id can ride from the browser with no extra

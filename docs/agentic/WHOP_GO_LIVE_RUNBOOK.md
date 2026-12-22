@@ -6,23 +6,34 @@ in place, and can be undone.
 
 ## 0. What is already staged
 
+The webhook is subscribed to exactly four events: `membership.activated`,
+`membership.updated`, `payment.succeeded`, `payment.failed`. If `membership.activated` is
+ever removed from that list, no link row is ever created, and every later payment on that
+link resolves to nothing and retries until Whop gives up. Check the list with
+`whop webhooks get hook_I5E3OMjXvjzLA` before enabling it.
+
 | Thing | State |
 | --- | --- |
 | Products + variants (ILWIR+, Pro, Elite) | created, hidden from the store page |
 | Checkout configurations (ch_) | created, metadata `{source, tier}`, redirect to the app |
-| Webhook `hook_I5E3OMjXvjzLA` | created, 4 events, URL `/api/public/whop-webhook`, **disabled** |
+| Webhook `hook_I5E3OMjXvjzLA` | created, URL `/api/public/whop-webhook`, **disabled** |
 | Webhook signing secret | captured, `WHOP_WEBHOOK_SECRET` |
 | Code | branch `whop/membership-bridge`, not pushed, not deployed |
 | Migration `20261222140000_whop_membership_provider_v1.sql` | written, **not applied** |
 
-## 1. Owner: apply the migration
+## 1. Owner: apply the migration - HARD GATE
+
+Do not deploy step 2 before this is verified. The live enum has no `whop` and
+`membership_whop_links` does not exist, so a deployed route would fail every insert on
+the enum cast while still answering the request; that failure now returns 5xx (so Whop
+retries rather than losing the sale), but it is still a broken deploy.
 
 Supabase SQL editor, project for ilwirsports.app. It adds `'whop'` to
 `membership_provider` and creates `membership_whop_links`. Additive only; no HitPay
 row, function or policy is touched.
 
 Check after: `select unnest(enum_range(null::membership_provider));` shows
-`hitpay, manual, whop`, and `select to_regclass('public.membership_whop_links');` is not null.
+`hitpay, manual, gift, whop`, and `select to_regclass('public.membership_whop_links');` is not null.
 
 ## 2. Owner: deploy the branch
 
@@ -32,7 +43,11 @@ The only new public surface is `POST /api/public/whop-webhook`.
 Check after: `curl -i https://ilwirsports.app/api/public/whop-webhook` returns 400 or 405,
 not 404. A 404 means the route did not ship.
 
-## 3. Set the environment
+## 3. Set the environment - BEFORE the webhook is switched on
+
+The three `WHOP_PLAN_*` ids must be set here. Without them every activation is refused
+with 400 `unknown_plan` (fail-closed by design), so switching the webhook on first just
+produces refused deliveries.
 
 On the server, alongside the existing secrets:
 
@@ -93,7 +108,26 @@ In this order, and each step is independent:
 4. Refund the USD 2.70 in the Whop dashboard. Refunds are dashboard-only.
 5. The code can stay deployed: with the webhook disabled it writes nothing.
 
-## 8. Known limits
+## 8. When a buyer is charged and gets nothing
+
+One outcome takes money and grants no access: a member already holding that tier through
+another provider (HitPay or a gifted membership) buys the same tier on Whop. The handler
+records the event, returns 409 `tier_held_by_other_provider`, and writes nothing, because
+converting the existing row would corrupt the other provider's billing. A 4xx is not
+retried, so this needs a human:
+
+1. Find it: `select * from membership_billing_events where provider='whop' and event_type like 'membership.%' order by processed_at desc limit 20;`
+   and look for the buyer's `supabase_user_id` in the payload metadata.
+2. Refund the Whop payment in the Whop dashboard (refunds are dashboard-only).
+3. Or migrate deliberately: if the Whop purchase is the one that should stand, cancel the
+   other provider's row first, then replay the delivery (`whop webhooks replay`).
+
+Same procedure for a payment that arrives through one of the bare `ch_` example links:
+it carries no `supabase_user_id`, so it is refused with 400 `payment_unattributed` and
+needs the same manual reconciliation. Those links exist to demonstrate the API; selling
+must go through the per-buyer configuration the app creates.
+
+## 9. Known limits
 
 - Products are hidden, so they do not appear on the store page; checkout links still work.
   Confirm with the first payment that hidden products can still be bought.
