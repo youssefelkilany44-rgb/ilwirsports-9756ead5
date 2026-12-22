@@ -405,6 +405,7 @@ import { Route as ApiPublicHooksAbandonedPaymentRemindersRouteImport } from './r
 import { Route as ApiPublicHooksArticleAutopilotRouteImport } from './routes/api/public/hooks/article-autopilot'
 import { Route as ApiPublicHooksBlandCallRouteImport } from './routes/api/public/hooks/bland-call'
 import { Route as ApiPublicHooksBroadcastDispatchRouteImport } from './routes/api/public/hooks/broadcast-dispatch'
+import { Route as ApiPublicHooksOpsJobMonitorRouteImport } from './routes/api/public/hooks/ops-job-monitor'
 import { Route as ApiPublicHooksCartAbandonmentRouteImport } from './routes/api/public/hooks/cart-abandonment'
 import { Route as ApiPublicHooksDeenPushDispatchRouteImport } from './routes/api.public.hooks.deen-push-dispatch'
 import { Route as ApiPublicHooksDispatchScheduledCampaignsRouteImport } from './routes/api.public.hooks.dispatch-scheduled-campaigns'
@@ -2504,6 +2505,13 @@ const ApiPublicHooksBroadcastDispatchRoute =
     path: '/api/public/hooks/broadcast-dispatch',
     getParentRoute: () => rootRouteImport,
   } as any)
+
+const ApiPublicHooksOpsJobMonitorRoute =
+  ApiPublicHooksOpsJobMonitorRouteImport.update({
+    id: '/api/public/hooks/ops-job-monitor',
+    path: '/api/public/hooks/ops-job-monitor',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksCartAbandonmentRoute =
   ApiPublicHooksCartAbandonmentRouteImport.update({
     id: '/api/public/hooks/cart-abandonment',
@@ -3226,6 +3234,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/bland-call': typeof ApiPublicHooksBlandCallRoute
   '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
   '/api/public/hooks/cart-abandonment': typeof ApiPublicHooksCartAbandonmentRoute
+  '/api/public/hooks/ops-job-monitor': typeof ApiPublicHooksOpsJobMonitorRoute
   '/api/public/hooks/deen-push-dispatch': typeof ApiPublicHooksDeenPushDispatchRoute
   '/api/public/hooks/dispatch-scheduled-campaigns': typeof ApiPublicHooksDispatchScheduledCampaignsRoute
   '/api/public/hooks/flex-auto-confirm': typeof ApiPublicHooksFlexAutoConfirmRoute
@@ -3673,6 +3682,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/bland-call': typeof ApiPublicHooksBlandCallRoute
   '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
   '/api/public/hooks/cart-abandonment': typeof ApiPublicHooksCartAbandonmentRoute
+  '/api/public/hooks/ops-job-monitor': typeof ApiPublicHooksOpsJobMonitorRoute
   '/api/public/hooks/deen-push-dispatch': typeof ApiPublicHooksDeenPushDispatchRoute
   '/api/public/hooks/dispatch-scheduled-campaigns': typeof ApiPublicHooksDispatchScheduledCampaignsRoute
   '/api/public/hooks/flex-auto-confirm': typeof ApiPublicHooksFlexAutoConfirmRoute
@@ -4128,6 +4138,7 @@ export interface FileRoutesById {
   '/api/public/hooks/bland-call': typeof ApiPublicHooksBlandCallRoute
   '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
   '/api/public/hooks/cart-abandonment': typeof ApiPublicHooksCartAbandonmentRoute
+  '/api/public/hooks/ops-job-monitor': typeof ApiPublicHooksOpsJobMonitorRoute
   '/api/public/hooks/deen-push-dispatch': typeof ApiPublicHooksDeenPushDispatchRoute
   '/api/public/hooks/dispatch-scheduled-campaigns': typeof ApiPublicHooksDispatchScheduledCampaignsRoute
   '/api/public/hooks/flex-auto-confirm': typeof ApiPublicHooksFlexAutoConfirmRoute
@@ -5736,6 +5747,7 @@ export interface RootRouteChildren {
   ApiPublicHooksBlandCallRoute: typeof ApiPublicHooksBlandCallRoute
   ApiPublicHooksBroadcastDispatchRoute: typeof ApiPublicHooksBroadcastDispatchRoute
   ApiPublicHooksCartAbandonmentRoute: typeof ApiPublicHooksCartAbandonmentRoute
+  ApiPublicHooksOpsJobMonitorRoute: typeof ApiPublicHooksOpsJobMonitorRoute
   ApiPublicHooksDeenPushDispatchRoute: typeof ApiPublicHooksDeenPushDispatchRoute
   ApiPublicHooksDispatchScheduledCampaignsRoute: typeof ApiPublicHooksDispatchScheduledCampaignsRoute
   ApiPublicHooksFlexAutoConfirmRoute: typeof ApiPublicHooksFlexAutoConfirmRoute
@@ -8570,6 +8582,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksCartAbandonmentRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/ops-job-monitor': {
+      id: '/api/public/hooks/ops-job-monitor'
+      path: '/api/public/hooks/ops-job-monitor'
+      fullPath: '/api/public/hooks/ops-job-monitor'
+      preLoaderRoute: typeof ApiPublicHooksOpsJobMonitorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/deen-push-dispatch': {
       id: '/api/public/hooks/deen-push-dispatch'
       path: '/api/public/hooks/deen-push-dispatch'
@@ -9876,6 +9895,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksBlandCallRoute: ApiPublicHooksBlandCallRoute,
   ApiPublicHooksBroadcastDispatchRoute: ApiPublicHooksBroadcastDispatchRoute,
   ApiPublicHooksCartAbandonmentRoute: ApiPublicHooksCartAbandonmentRoute,
+  ApiPublicHooksOpsJobMonitorRoute: ApiPublicHooksOpsJobMonitorRoute,
   ApiPublicHooksDeenPushDispatchRoute: ApiPublicHooksDeenPushDispatchRoute,
   ApiPublicHooksDispatchScheduledCampaignsRoute:
     ApiPublicHooksDispatchScheduledCampaignsRoute,
