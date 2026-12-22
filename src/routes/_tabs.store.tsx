@@ -19,6 +19,32 @@ import { withDeadline } from "@/lib/ssr-deadline";
 // its deadline — so this is the fallback path's cost, not the normal path's.
 const STORE_SEO_DEADLINE_MS = 900;
 
+// The crawlable list changes only when the catalogue does, but head() needs it
+// on every request whose visitor projection missed. Reading it AFTER the loader
+// settles is what stacked the two budgets: 1500 ms for the projection, then up
+// to 900 ms for this list. Cached per isolate for a minute, holding the promise
+// rather than the rows, so concurrent misses share one read instead of
+// stampeding, and the read stops multiplying at exactly the moment the database
+// is the thing struggling. An empty or failed read is not cached.
+const SEO_LIST_TTL_MS = 60_000;
+let seoListCache: { startedAt: number; items: Promise<Array<Record<string, any>>> } | null = null;
+
+// The last catalogue this isolate could honestly publish. Used ONLY when both
+// reads missed; a read that answered with nothing is believed, not overridden.
+let lastKnownCrawlableItems: Array<Record<string, any>> = [];
+
+function crawlableProducts(): Promise<Array<Record<string, any>>> {
+  const now = Date.now();
+  if (seoListCache && now - seoListCache.startedAt < SEO_LIST_TTL_MS) return seoListCache.items;
+  const items = getStorefrontSeoProducts().catch(() => [] as Array<Record<string, any>>);
+  const entry = { startedAt: now, items };
+  seoListCache = entry;
+  items.then((rows) => {
+    if (!rows.length && seoListCache === entry) seoListCache = null;
+  });
+  return items;
+}
+
 export const Route = createFileRoute("/_tabs/store")({
   // The public Store loader fetches its own server projection (not just React Query).
   // Reuse a recent intent preload on tap and the recent route payload on return;
@@ -67,14 +93,30 @@ export const Route = createFileRoute("/_tabs/store")({
     // tells a crawler the store sells nothing. When the loader missed its
     // deadline, read the cheap list on its own shorter deadline. This never
     // feeds the rendered grid — it only fills the structured data.
-    const items = loaded.length
+    // null means the crawlable read did not answer in time; an empty array
+    // means it answered and the catalogue really is empty. Those are different
+    // facts and the page must not confuse them.
+    const seoResult: Array<Record<string, any>> | null = loaded.length
       ? loaded
       : await withDeadline(
-          getStorefrontSeoProducts().catch(() => [] as Array<Record<string, any>>),
+          crawlableProducts(),
           STORE_SEO_DEADLINE_MS,
-          [] as Array<Record<string, any>>,
+          null,
           "storefront-seo",
         );
+
+    // An ItemList is a statement about the catalogue, and this page used to
+    // make a false one: when the projection missed AND the crawlable read
+    // missed, it emitted numberOfItems 0 with an empty array, telling a crawler
+    // the shop sells nothing. Measured live on d2b4248 at 11:23 that shipped on
+    // 2 of 4 samples (47,219 bytes, zero product links).
+    //
+    // So: a read that answered is believed even when it says empty. A read that
+    // did not answer falls back to the last list this isolate published, and
+    // only then to saying nothing at all. Silence is honest; zero is a claim.
+    const answered = loaded.length > 0 || seoResult !== null;
+    const items = seoResult ?? lastKnownCrawlableItems;
+    if (answered) lastKnownCrawlableItems = items;
     const itemListElement = items
       .filter((p) => typeof p?.slug === "string" && p.slug.length > 0)
       .slice(0, 50)
@@ -147,13 +189,17 @@ export const Route = createFileRoute("/_tabs/store")({
               name: "ILWIR SPORTS",
               url: "https://ilwirsports.app",
             },
-            mainEntity: {
-              "@type": "ItemList",
-              name: "ILWIR official catalog",
-              url: "https://ilwirsports.app/store",
-              numberOfItems: itemListElement.length,
-              itemListElement,
-            },
+            ...(itemListElement.length > 0
+              ? {
+                  mainEntity: {
+                    "@type": "ItemList",
+                    name: "ILWIR official catalog",
+                    url: "https://ilwirsports.app/store",
+                    numberOfItems: itemListElement.length,
+                    itemListElement,
+                  },
+                }
+              : {}),
           }),
         },
       ],
