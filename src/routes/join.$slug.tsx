@@ -313,7 +313,6 @@ function JoinEndedState({ title, endedAt }: { title: string | null; endedAt: str
         <p className="mt-2 text-sm text-mist">
           {title ? `${title} finished` : "This session finished"}
           {when ? ` ${when}.` : "."} Joining is closed, so there is nothing to sign in for.
-          If nothing is listed, no session is scheduled right now.
         </p>
         <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
           <Link
@@ -321,7 +320,7 @@ function JoinEndedState({ title, endedAt }: { title: string | null; endedAt: str
             className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow px-6 py-3 font-display text-xs font-bold uppercase tracking-[0.2em] text-background"
           >
             <Compass className="h-4 w-4" />
-            Browse upcoming sessions
+            Find the next session
           </Link>
           <Link
             to="/sessions/map"
