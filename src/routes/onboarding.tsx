@@ -35,7 +35,7 @@ import { haptic } from "@/lib/haptics";
 import { notifyProfileUpdated } from "@/lib/profile-cache.functions";
 import { requestPushPermission, isPushSupported, getCurrentPermission } from "@/lib/fcm";
 import { AvatarCropModal } from "@/components/onboarding/AvatarCropModal";
-import { isSafeInternalPath } from "@/lib/redirect-allowlist";
+import { sanitizeLoginRedirect } from "@/lib/redirect-allowlist";
 import { resolveNextStep } from "@/lib/next-step";
 import { AuthBootGate } from "@/components/auth/AuthBootGate";
 import { useI18n } from "@/lib/i18n";
@@ -244,7 +244,8 @@ export const Route = createFileRoute("/onboarding")({
     const r = raw.redirect;
     const s = raw.section;
     const out: { redirect?: string; section?: "sports" | "gender" | "phone" } = {};
-    if (isSafeInternalPath(r)) out.redirect = r;
+    const safe = sanitizeLoginRedirect(r);
+    if (safe) out.redirect = safe;
     if (s === "sports" || s === "gender" || s === "phone") out.section = s;
     return out;
   },

@@ -32,6 +32,48 @@ export function safeRedirectOr(input: unknown, fallback = "/"): string {
   return isSafeInternalPath(input) ? input : fallback;
 }
 
+const LOGIN_PATH = "/login";
+const MAX_REDIRECT_UNWRAP_DEPTH = 4;
+
+function pathnameOf(path: string): string {
+  return path.split(/[?#]/, 1)[0] ?? "";
+}
+
+function isLoginPath(path: string): boolean {
+  const pathname = pathnameOf(path).replace(/\/+$/, "") || "/";
+  return pathname.toLowerCase() === LOGIN_PATH;
+}
+
+/**
+ * Sanitize a `?redirect=` destination on an auth page.
+ *
+ * Unlike `isSafeInternalPath`, this also rejects any destination that points
+ * back at `/login`: redirecting to login from login is what produced the
+ * double-encoded loop `/login?redirect=%2Flogin%3Fredirect%3D%252Fprofile`.
+ * A nested `/login?redirect=<next>` is unwrapped to its inner destination so
+ * the user still lands where they meant to go, and anything unsafe returns
+ * null (callers omit the param or fall back to "/").
+ */
+export function sanitizeLoginRedirect(input: unknown): string | null {
+  let candidate: unknown = input;
+  for (let depth = 0; depth < MAX_REDIRECT_UNWRAP_DEPTH; depth++) {
+    if (!isSafeInternalPath(candidate)) return null;
+    if (!isLoginPath(candidate)) return candidate;
+    const queryStart = candidate.indexOf("?");
+    if (queryStart === -1) return null;
+    const query = candidate.slice(queryStart + 1).split("#", 1)[0] ?? "";
+    let inner: string | null = null;
+    try {
+      inner = new URLSearchParams(query).get("redirect");
+    } catch {
+      inner = null;
+    }
+    if (!inner || inner === candidate) return null;
+    candidate = inner;
+  }
+  return null;
+}
+
 /**
  * Compose a same-origin redirect target from TanStack Router location parts.
  *

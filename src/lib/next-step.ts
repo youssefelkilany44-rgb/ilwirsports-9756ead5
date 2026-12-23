@@ -11,7 +11,7 @@
  *   3. Not yet onboarded → /onboarding.
  *   4. Default → /.
  */
-import { isSafeInternalPath } from "@/lib/redirect-allowlist";
+import { sanitizeLoginRedirect } from "@/lib/redirect-allowlist";
 
 export type NextStepContext = {
   /** ?redirect= param captured from the URL (sign-in deep-link). */
@@ -26,7 +26,7 @@ export type NextStepContext = {
 
 export function resolveNextStep(ctx: NextStepContext): string {
   const redirect = ctx.redirect?.trim();
-  const safeRedirect = redirect && isSafeInternalPath(redirect) ? redirect : null;
+  const safeRedirect = redirect ? sanitizeLoginRedirect(redirect) : null;
 
   // Loop guards: never honor a redirect that points back at a step the
   // user has just cleared, or at an auth surface they came from.
