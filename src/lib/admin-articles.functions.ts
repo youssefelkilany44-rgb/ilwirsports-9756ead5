@@ -134,12 +134,25 @@ export const listArticles = createServerFn({ method: "GET" })
     return { ...page, status_counts: await articleStatusCounts() };
   });
 
+// Unauthenticated audit endpoint: cap writes per isolate minute so a caller
+// cannot flood admin_audit_log. Fixed-shape metadata only — no caller text.
+const AUTH_FAILURE_AUDIT_LIMIT = 20;
+const AUTH_FAILURE_AUDIT_WINDOW_MS = 60_000;
+let authFailureAuditWindow = { startedAt: 0, count: 0 };
+function allowAuthFailureAudit(now = Date.now()): boolean {
+  if (now - authFailureAuditWindow.startedAt >= AUTH_FAILURE_AUDIT_WINDOW_MS) {
+    authFailureAuditWindow = { startedAt: now, count: 0 };
+  }
+  if (authFailureAuditWindow.count >= AUTH_FAILURE_AUDIT_LIMIT) return false;
+  authFailureAuditWindow.count += 1;
+  return true;
+}
+
 export const logCreateFirstArticleAuthFailure = createServerFn({ method: "POST" })
   .inputValidator((d) =>
     z
       .object({
         clientAttemptId: z.string().uuid(),
-        requestedFrom: z.string().max(255),
         reason: z.enum([
           "session-timeout",
           "no-session",
@@ -147,12 +160,33 @@ export const logCreateFirstArticleAuthFailure = createServerFn({ method: "POST" 
           "network-error",
           "cors-error",
         ]),
-        statusCode: z.number().int().nullable().optional(),
+        statusCode: z.number().int().min(400).max(599).nullable().optional(),
+        // Legacy client fields, accepted for compatibility but never stored
+        // (caller text must not reach the service-role audit row).
+        requestedFrom: z.string().max(255).optional(),
         errorMessage: z.string().max(2000).nullable().optional(),
       })
       .parse(d),
   )
   .handler(async ({ data }) => {
+    if (!allowAuthFailureAudit()) {
+      return { ok: false, auditError: "rate-limited" };
+    }
+    try {
+      const { data: prior } = await supabaseAdmin
+        .from("admin_audit_log")
+        .select("id")
+        .eq("action", "article.create_first_attempt")
+        .contains("metadata", {
+          trace_id: data.clientAttemptId,
+          outcome: "auth-rejected",
+        } as any)
+        .limit(1)
+        .maybeSingle();
+      if (prior) return { ok: true, auditError: null };
+    } catch {
+      // Dedupe is best-effort; the insert below is still bounded by the limiter.
+    }
     const audit = await recordAdminAuditWithResult({
       // NIL uuid — caller has no admin identity at this point.
       actorId: "00000000-0000-0000-0000-000000000000",
@@ -165,12 +199,11 @@ export const logCreateFirstArticleAuthFailure = createServerFn({ method: "POST" 
         request_params: {
           source: "seo-articles-empty-state",
           clientAttemptId: data.clientAttemptId,
-          requestedFrom: data.requestedFrom,
         },
         response_status: data.statusCode ?? 401,
         outcome: "auth-rejected",
         transient: false,
-        error: { code: data.reason, message: data.errorMessage ?? data.reason },
+        error: { code: data.reason, message: data.reason },
         credit_deduction: { attempted: false, deducted: false, reason: data.reason },
         trace_id: data.clientAttemptId,
         pre_auth: true,
@@ -1259,4 +1292,3 @@ export const getRelatedArticles = createServerFn({ method: "GET" })
 
     return related;
   });
-
