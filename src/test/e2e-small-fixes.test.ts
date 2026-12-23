@@ -1,4 +1,4 @@
-// @vitest-environment jsdom
+// @vitest-environment happy-dom
 /**
  * Regression tests for the 24 Dec signed-in E2E small fixes:
  *  - login redirect sanitizer never points back at /login (unwraps nesting)
@@ -84,12 +84,9 @@ describe("sanitizeLoginRedirect", () => {
 
 describe("session list cache invalidation", () => {
   it("invalidates every cache that renders session lists or maps", async () => {
-    const invalidateQueries = vi.fn(async () => undefined);
+    const invalidateQueries = vi.fn(async (_arg: { queryKey: string[] }) => undefined);
     await invalidateSessionListCaches({ invalidateQueries } as never);
-    const roots = invalidateQueries.mock.calls.map((call) => {
-      const arg = call[0] as { queryKey: string[] };
-      return arg.queryKey[0];
-    });
+    const roots = invalidateQueries.mock.calls.map((call) => call[0].queryKey[0]);
     expect(roots).toEqual(
       expect.arrayContaining([
         "sessions",
