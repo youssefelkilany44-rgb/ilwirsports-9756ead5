@@ -43,6 +43,7 @@ import { computeGwpState, formatMoney } from "@/lib/store-offers";
 import { parseQuoteLineIssues, useCommerceQuote, type QuoteLineIssue } from "@/hooks/useCommerceQuote";
 import { parseQuoteRefusal } from "@/lib/commerce-quote";
 import { CommerceQuoteSummary } from "./CommerceQuoteSummary";
+import { GuestWelcomeDiscountNote } from "./GuestWelcomeDiscountNote";
 import { LuxuryMediaThumb } from "./LuxuryMediaThumb";
 import { useRealtimePaymentMethods } from "@/lib/use-realtime-payment-methods";
 import { cartRowsToQuoteItems } from "@/lib/commerce-line-request";
@@ -616,6 +617,7 @@ export function Cart({ source, mode, embedded = false }: CartProps) {
             </div>
           </div>
           <p className="mt-3 text-xs text-mist">{t("cart.guestSavedNote")}</p>
+          <GuestWelcomeDiscountNote />
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <Link
               to={guestCheckoutHref(guestLine) as any}
