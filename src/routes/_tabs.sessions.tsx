@@ -17,7 +17,7 @@ import { PremiumSessionSkeleton } from "@/components/sessions/PremiumSessionSkel
 import { EmptyState } from "@/components/ui/empty-state";
 import { CalendarOff, Filter as FilterIcon } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
-import { useVirtualizer } from "@tanstack/react-virtual";
+import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import { motion, LayoutGroup, AnimatePresence } from "framer-motion";
 import { useDebounce } from "@/hooks/use-debounce";
 import { useAskPillAboveFab } from "@/hooks/use-ask-pill-above-fab";
@@ -446,8 +446,16 @@ function SessionsPage() {
   // 021 FR-008 — "Show all distances" removes ONLY the distance filter. Every
   // other filter stays exactly as the visitor set it.
   const [ignoreRadius, setIgnoreRadius] = useState(false);
+  // R192's automatic widen is for an untouched default view only. Once the
+  // visitor applies the filter sheet, their chosen radius must win: auto-
+  // widening a 5 km request back to every distance silently undid the filter.
+  const radiusChosenRef = useRef(false);
   const effectiveIgnoreRadius = ignoreRadius || origin.source === "unknown";
   const setGender = (v: SessionsFilterValues["gender"]) => setFilters((p) => ({ ...p, gender: v }));
+  const handleFilterChange = (next: SessionsFilterValues) => {
+    radiusChosenRef.current = true;
+    setFilters(next);
+  };
   const activeAdvanced = activeFilterCount(filters);
   const qc = useQueryClient();
 
@@ -660,8 +668,9 @@ function SessionsPage() {
         sortMode,
         subTab: deferredSubTab,
         isMineTab: deferredIsMineTab,
+        ignoreRadius: effectiveIgnoreRadius,
       }, seriesVisibilityNow),
-    [nearbyItems, filters, sortMode, deferredSubTab, deferredIsMineTab, seriesVisibilityNow],
+    [nearbyItems, filters, sortMode, deferredSubTab, deferredIsMineTab, seriesVisibilityNow, effectiveIgnoreRadius],
   );
 
   const mineList = useMemo<any[]>(() => {
@@ -685,7 +694,9 @@ function SessionsPage() {
     : ((data?.pages?.[0] as any)?.radiusRecovery?.beyondCount ?? null);
   useEffect(() => {
     if (deferredIsMineTab || ignoreRadius) return;
-    if (radiusKm == null || displayList.length > 0) return;
+    if (radiusChosenRef.current) return;
+    if (radiusKm == null || radiusKm !== DEFAULT_FILTERS.radiusKm) return;
+    if (displayList.length > 0) return;
     if (typeof radiusBeyond !== "number" || radiusBeyond <= 0) return;
     setIgnoreRadius(true);
   }, [deferredIsMineTab, ignoreRadius, radiusKm, displayList.length, radiusBeyond]);
@@ -1141,7 +1152,10 @@ function SessionsPage() {
             onWidenRadius={
               deferredIsMineTab
                 ? undefined
-                : () => setFilters((f) => ({ ...f, radiusKm: nextRadius(f.radiusKm) }))
+                : () => {
+                    radiusChosenRef.current = true;
+                    setFilters((f) => ({ ...f, radiusKm: nextRadius(f.radiusKm) }));
+                  }
             }
             // Only rendered when radiusKm is set, which the mine tab never is.
             onShowAllDistances={() => setIgnoreRadius(true)}
@@ -1190,7 +1204,7 @@ function SessionsPage() {
           open={filterSheetOpen}
           onOpenChange={setFilterSheetOpen}
           values={filters}
-          onChange={setFilters}
+          onChange={handleFilterChange}
         />
       </div>
 
@@ -1486,12 +1500,11 @@ function SessionsList({
   }, [list, joinedIds]);
   const unreadMap = useSessionsUnread(eligibleIds);
 
-  const rowVirtualizer = useVirtualizer({
+  const rowVirtualizer = useWindowVirtualizer({
     count: list.length,
-    getScrollElement: () =>
-      typeof window !== "undefined" ? (document.scrollingElement as HTMLElement) : null,
     estimateSize: () => 240, // px — typical PremiumSessionCard incl. spacing
     overscan: 6,
+    scrollMargin: parentRef.current?.offsetTop ?? 0,
     measureElement: (el) => el.getBoundingClientRect().height,
   });
 
@@ -1778,6 +1791,7 @@ function SessionsList({
 
   const items = rowVirtualizer.getVirtualItems();
   const totalSize = rowVirtualizer.getTotalSize();
+  const scrollMargin = rowVirtualizer.options.scrollMargin;
 
   return (
     <section
@@ -1795,7 +1809,7 @@ function SessionsList({
               ref={rowVirtualizer.measureElement}
               className="absolute inset-x-0 pb-3"
               style={{
-                transform: `translateY(${vi.start}px)`,
+                transform: `translateY(${vi.start - scrollMargin}px)`,
                 contentVisibility: "auto",
                 containIntrinsicSize: "240px",
               }}
