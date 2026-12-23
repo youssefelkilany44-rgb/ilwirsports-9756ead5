@@ -16,6 +16,10 @@ export type ProductSeoReview = {
   created_at: string;
 };
 export type ProductSeo = {
+  /** Public product id, so the PDP route loader can start its checkout-rail
+   *  read as soon as SEO answers instead of chaining it behind the fuller
+   *  product read (perf 2026-12-23). Optional for older callers/tests. */
+  product_id?: string | null;
   slug: string;
   title: string;
   description: string | null;
@@ -76,7 +80,41 @@ export const getProductSeo = createServerFn({ method: "GET" })
     const row = rows[0] ?? null;
     if (!row) return null;
 
-    const [product] = await hydratePublicProductChildren(publicClient, [row as any]);
+    // Perf 2026-12-23: children hydration and the review aggregate depend only
+    // on the row, so run them in one wave instead of eagerly awaiting one then
+    // the other (each round trip is ~185ms on the PDP loader's critical path).
+    // Reviews aggregate — REAL visible reviews only. Batch-lookup profiles
+    // because reviews.user_id -> auth.users(id).
+    const hydratePromise = hydratePublicProductChildren(publicClient, [row as any]);
+    const reviewsPromise = (async () => {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: reviewRows } = await (supabaseAdmin as any)
+        .from("reviews")
+        .select("rating, body, created_at, user_id")
+        .eq("product_id", (row as any).id)
+        .eq("status", "visible")
+        .order("created_at", { ascending: false })
+        .limit(50);
+      const rawReviews = (reviewRows ?? []) as any[];
+      const seoReviewerIds = Array.from(
+        new Set(rawReviews.map((r) => r.user_id).filter(Boolean)),
+      ) as string[];
+      const seoProfMap = new Map<string, string>();
+      if (seoReviewerIds.length > 0) {
+        const { data: profs } = await supabaseAdmin
+          .from("profiles")
+          .select("id, display_name")
+          .in("id", seoReviewerIds);
+        for (const p of (profs ?? []) as any[]) {
+          if (p?.id && p?.display_name) seoProfMap.set(p.id, String(p.display_name));
+        }
+      }
+      return { rawReviews, seoProfMap };
+    })();
+    const [[product], { rawReviews: reviews, seoProfMap }] = await Promise.all([
+      hydratePromise,
+      reviewsPromise,
+    ]);
     const publicProduct = product as any;
     const imgs = (publicProduct.product_images ?? []) as any[];
     const meta: any = publicProduct.metadata ?? {};
@@ -134,27 +172,6 @@ export const getProductSeo = createServerFn({ method: "GET" })
     // availability, so advertising reserved units as purchasable would also
     // make the merchant feed disagree with what the server will accept.
     const totalStock = sumAvailable(activeVariants) ?? 0;
-    // Reviews aggregate — REAL visible reviews only. Batch-lookup profiles because reviews.user_id -> auth.users(id).
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: reviewRows } = await (supabaseAdmin as any)
-      .from("reviews")
-      .select("rating, body, created_at, user_id")
-      .eq("product_id", publicProduct.id)
-      .eq("status", "visible")
-      .order("created_at", { ascending: false })
-      .limit(50);
-    const reviews = (reviewRows ?? []) as any[];
-    const seoReviewerIds = Array.from(new Set(reviews.map((r) => r.user_id).filter(Boolean))) as string[];
-    const seoProfMap = new Map<string, string>();
-    if (seoReviewerIds.length > 0) {
-      const { data: profs } = await supabaseAdmin
-        .from("profiles")
-        .select("id, display_name")
-        .in("id", seoReviewerIds);
-      for (const p of (profs ?? []) as any[]) {
-        if (p?.id && p?.display_name) seoProfMap.set(p.id, String(p.display_name));
-      }
-    }
     const rating_count = reviews.length;
     const rating_average =
       rating_count > 0
@@ -170,6 +187,7 @@ export const getProductSeo = createServerFn({ method: "GET" })
     }));
 
     return {
+      product_id: String(publicProduct.id),
       slug: publicProduct.slug,
       title: publicProduct.title,
       description: publicProduct.description ?? null,

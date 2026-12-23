@@ -1,39 +1,21 @@
 // Image helper. Serves stored Supabase Storage objects directly.
 // Storage image transformations are not enabled on this project, so no render
-// URL is built anywhere (2026-12-21).
+// URL is built anywhere.
 //
 // Usage:
 //   <img {...imgProps(url, { width: 320 })} alt="" />
 //   <img {...imgProps(url, { width: 320, sizes: "(max-width: 640px) 100vw, 320px" })} alt="" />
 
-const SUPABASE_OBJECT = "/storage/v1/object/public/";
+import { bundledStoreLadderSrcSet } from "@/lib/store-media-ladder";
 
-/**
- * Storage image transformations (/storage/v1/render/image/...) are not enabled
- * on this project. Every request for one answers 403, so any URL built against
- * that path renders nothing - that is what emptied the product gallery, the
- * store cards, cart thumbnails and transactional email art.
- *
- * 2026-12-21: the render-URL builders were deleted rather than left to fail
- * and fall back. Images are served from the stored object. If a surface needs
- * a smaller file, that belongs at upload time, not at render time.
- */
+const SUPABASE_OBJECT = "/storage/v1/object/public/";
 
 export function isSupabaseStorageUrl(url: string) {
   return /\/storage\/v1\/(object|render\/image)\/public\//.test(url);
 }
 
-/**
- * Product photo URL for transactional email (receipts, reward reminders).
- * Email clients load the raw URL as-is: Supabase originals are multi-hundred
- * KB and local /store PNGs are ~2.5MB, both heavy on mobile mail. Route
- * Supabase art through the render endpoint at a mail-friendly width and
- * prefer the verified local .webp sibling for bundled /store PNGs.
- */
 export function emailOptimizedImageUrl(url: string): string {
   if (!url) return url;
-  // Serve the stored object. Mail clients load the URL as-is; a broken image in
-  // a receipt is worse than a large one.
   return preferStaticWebp(url);
 }
 
@@ -42,7 +24,6 @@ export function emailOptimizedImageUrl(url: string): string {
  * (verified 100% coverage under `/store/`), but the seeded product URLs point at
  * the heavy `.png` (~2.5MB vs ~300KB). Prefer the sibling `.webp` for those.
  * Scoped tightly to `/store/` so any other local PNG without a WebP is untouched.
- * Supabase URLs are optimized by the render endpoint instead and are left alone.
  */
 export function preferStaticWebp(url: string): string {
   if (!url || isSupabaseStorageUrl(url)) return url;
@@ -78,8 +59,15 @@ export function imgProps(
 ): React.ImgHTMLAttributes<HTMLImageElement> {
   if (!url) return { src: "" };
   const effective = preferStaticWebp(url);
+  // The four bundled /store masters have pre-generated width rungs beside them
+  // (320/480/640/960 WebP + AVIF, 1254 full WebP), so responsive selection is
+  // real files, not a resize endpoint. Every other URL keeps a single source.
+  // Resolve the ladder from the original URL: its rungs are named after the
+  // PNG master, not after the .webp sibling `effective` points at.
+  const ladderSrcSet = bundledStoreLadderSrcSet(url, "webp");
   return {
     src: effective,
+    ...(ladderSrcSet ? { srcSet: ladderSrcSet } : {}),
     sizes: opts.sizes,
     width: opts.width,
     height: opts.height,

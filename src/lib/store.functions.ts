@@ -86,20 +86,89 @@ export const getProduct = createServerFn({ method: "GET" })
     );
     const row = rows[0] ?? null;
     if (!row) throw new Error("Product not found");
-    const [hydrated] = await hydratePublicProductChildren(publicClient, [row as any]);
-    const product: any = hydrated;
+
+    // Perf 2026-12-23: every read below depends only on the product row, and
+    // they used to run one after another (hydrate -> club -> reviews ->
+    // profiles -> best sellers: up to seven ~185ms round trips on the PDP
+    // loader and again on the browser's product query). Run them as one wave.
+    // Each optional read degrades on its own exactly as before.
+    const bestSellersPromise: Promise<Set<string> | null> = import("@/lib/store-badges.server")
+      .then((m) => m.computeBestSellerIds(publicClient))
+      .then(
+        (ids) => ids,
+        () => null as Set<string> | null,
+      );
+    bestSellersPromise.catch(() => {});
+
+    const clubPromise: Promise<Record<string, any> | null> = row.club_id
+      ? Promise.resolve(
+          publicClient
+            .from("clubs")
+            .select("id, name, slug, logo_url")
+            .eq("id", row.club_id)
+            .maybeSingle(),
+        ).then(
+          (r: { data?: unknown }) => (r?.data as Record<string, any> | null) ?? null,
+          () => null,
+        )
+      : Promise.resolve(null);
+
+    const reviewsPromise: Promise<any[]> = (async () => {
+      try {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { data: r } = await (supabaseAdmin as any)
+          .from("reviews")
+          .select(
+            "id, rating, body, photo_url, created_at, user_id, verified_kind, status, admin_reply, replied_at, helpful_count",
+          )
+          .eq("product_id", (row as any).id)
+          .eq("status", "visible")
+          .order("created_at", { ascending: false })
+          .limit(50);
+        const rawRows = (r ?? []) as any[];
+        const reviewerIds = Array.from(new Set(rawRows.map((x) => x.user_id).filter(Boolean))) as string[];
+        const profMap = new Map<string, { display_name: string | null; avatar_url: string | null }>();
+        if (reviewerIds.length > 0) {
+          const { data: profs } = await supabaseAdmin
+            .from("profiles")
+            .select("id, display_name, avatar_url")
+            .in("id", reviewerIds)
+            // A reviewer who keeps their profile private shows as a review with
+            // no name or photo; this page is public and reads past the row policy.
+            .eq("is_public", true);
+          for (const p of (profs ?? []) as any[]) {
+            if (p?.id) profMap.set(p.id, { display_name: p.display_name ?? null, avatar_url: p.avatar_url ?? null });
+          }
+        }
+        return rawRows.map((x) => ({
+          id: x.id,
+          rating: x.rating,
+          body: x.body,
+          photo_url: x.photo_url,
+          created_at: x.created_at,
+          user_id: x.user_id,
+          verified_kind: x.verified_kind ?? "paid",
+          status: x.status ?? "visible",
+          admin_reply: x.admin_reply ?? null,
+          replied_at: x.replied_at ?? null,
+          helpful_count: Number(x.helpful_count) || 0,
+          profiles: profMap.get(x.user_id) ?? null,
+        }));
+      } catch {
+        return [] as any[];
+      }
+    })();
+
+    const [hydratedProducts, club, reviews, bestSellers] = await Promise.all([
+      hydratePublicProductChildren(publicClient, [row as any]),
+      clubPromise,
+      reviewsPromise,
+      bestSellersPromise,
+    ]);
+    const product: any = hydratedProducts[0];
     // The club badge is a nested read on a separately-public table; it is
     // decoration, so it degrades rather than taking the product page down.
-    if (product.club_id) {
-      const { data: club } = await publicClient
-        .from("clubs")
-        .select("id, name, slug, logo_url")
-        .eq("id", product.club_id)
-        .maybeSingle();
-      product.clubs = club ?? null;
-    } else {
-      product.clubs = null;
-    }
+    product.clubs = club;
 
     // Package-based products (kit sold as Signal Jersey / Match Kit / Complete
     // System) only sell variants that belong to a package. Products without any
@@ -112,54 +181,6 @@ export const getProduct = createServerFn({ method: "GET" })
     );
     (product as any).product_variants = sellableVariants;
 
-    // Non-critical extras must NEVER take down the whole product page. Each is
-    // wrapped so a reviews/badges hiccup degrades gracefully instead of 500-ing
-    // the PDP into an "Unavailable/Not found" state.
-    let reviews: any[] = [];
-    try {
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { data: r } = await (supabaseAdmin as any)
-        .from("reviews")
-        .select(
-          "id, rating, body, photo_url, created_at, user_id, verified_kind, status, admin_reply, replied_at, helpful_count",
-        )
-        .eq("product_id", (product as any).id)
-        .eq("status", "visible")
-        .order("created_at", { ascending: false })
-        .limit(50);
-      const rawRows = (r ?? []) as any[];
-      const reviewerIds = Array.from(new Set(rawRows.map((x) => x.user_id).filter(Boolean))) as string[];
-      const profMap = new Map<string, { display_name: string | null; avatar_url: string | null }>();
-      if (reviewerIds.length > 0) {
-        const { data: profs } = await supabaseAdmin
-          .from("profiles")
-          .select("id, display_name, avatar_url")
-          .in("id", reviewerIds)
-          // A reviewer who keeps their profile private shows as a review with
-          // no name or photo; this page is public and reads past the row policy.
-          .eq("is_public", true);
-        for (const p of (profs ?? []) as any[]) {
-          if (p?.id) profMap.set(p.id, { display_name: p.display_name ?? null, avatar_url: p.avatar_url ?? null });
-        }
-      }
-      reviews = rawRows.map((x) => ({
-        id: x.id,
-        rating: x.rating,
-        body: x.body,
-        photo_url: x.photo_url,
-        created_at: x.created_at,
-        user_id: x.user_id,
-        verified_kind: x.verified_kind ?? "paid",
-        status: x.status ?? "visible",
-        admin_reply: x.admin_reply ?? null,
-        replied_at: x.replied_at ?? null,
-        helpful_count: Number(x.helpful_count) || 0,
-        profiles: profMap.get(x.user_id) ?? null,
-      }));
-    } catch {
-      reviews = [];
-    }
-
     // Related is intentionally empty at launch (one-product catalog; enforced by
     // the return below). The old related query was dead code — result was always
     // discarded — so it is removed to eliminate a needless failure point.
@@ -169,9 +190,9 @@ export const getProduct = createServerFn({ method: "GET" })
     let total_stock = 0;
     let badges: any[] = [];
     try {
-      const { computeBestSellerIds, sumStock } = await import("@/lib/store-badges.server");
+      const { sumStock } = await import("@/lib/store-badges.server");
       const { deriveBadges } = await import("@/lib/store-badges");
-      const bestSellers = await computeBestSellerIds(publicClient);
+      if (!bestSellers) throw new Error("best sellers unavailable");
       total_stock = sumStock((product as any).product_variants) ?? 0;
       badges = deriveBadges(
         {
