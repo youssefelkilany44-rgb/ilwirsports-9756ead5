@@ -18,10 +18,17 @@ describe("xp-aggregation-excludes-honours static audit", () => {
     "src/lib/personal-motivation.functions.ts",
   ];
 
-  it("asserts all target files import or use excludeNonXpReasons", () => {
+  it("asserts all target files exclude non-XP reasons", () => {
     for (const file of targetFiles) {
       const content = readFileSync(resolve(root, file), "utf-8");
-      expect(content).toContain("excludeNonXpReasons");
+      if (file === "src/lib/profile.functions.ts") {
+        // Profile XP/honours totals are aggregated in Postgres by RPCs that
+        // apply the exclusion server-side (get_my_total_xp / get_my_honours_total).
+        expect(content).toContain("readMyTotalXp");
+        expect(content).not.toContain(".limit(50000)");
+      } else {
+        expect(content).toContain("excludeNonXpReasons");
+      }
     }
   });
 
