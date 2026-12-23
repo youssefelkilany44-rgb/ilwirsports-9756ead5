@@ -10,7 +10,7 @@ import { trackAddToCart } from "@/lib/commerce-events";
 import { catalogVariantItemId } from "@/lib/store-catalog-event-id";
 import { addPreviewCartItem } from "@/lib/store-preview.functions";
 import { saveGuestPersonalizationDraft } from "@/lib/guest-personalization-draft";
-import { writeGuestBag } from "@/lib/guest-bag";
+import { guestBagPriceCents, writeGuestBag } from "@/lib/guest-bag";
 import type { CommerceLineRequest } from "@/lib/commerce-line-request";
 import type { StorefrontMode, StorefrontSource } from "./types";
 import { addToCartErrorMessage } from "./shopper-error-message";
@@ -37,6 +37,7 @@ export type AddVariantInput = {
   placement: "grid" | "pdp" | "power_up_rail";
   productId?: string | null;
   itemName?: string;
+  /** Price in major units (ringgit), e.g. 35 for RM 35.00 — the GA4/Meta value. */
   price?: number;
   currency?: string;
   customization?: CommerceLineRequest["customization"];
@@ -173,7 +174,8 @@ export function useAddToCartFlow({ source, mode, user, navigate, qc }: AddToCart
         slug,
         qty: quantity ?? 1,
         title: itemName ?? null,
-        priceCents: price ?? null,
+        // `price` is ringgit (analytics value); the bag snapshot stores cents.
+        priceCents: guestBagPriceCents(price),
         currency: currency ?? null,
         imageUrl: imageUrl ?? null,
       });
