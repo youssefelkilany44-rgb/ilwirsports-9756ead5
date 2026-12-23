@@ -12,7 +12,7 @@ import { localDateInTz } from "@/lib/time-zone";
 import { currentDayStreak } from "@/lib/day-streak";
 import { logXpAwardFailure } from "@/lib/xp-logger.server";
 import { withServerFnLogging } from "@/lib/serverfn-logger";
-import { excludeNonXpReasons } from "@/lib/scoring/xp-reasons";
+import { readMyHonoursTotal, readMyTotalXp } from "@/lib/xp-total";
 
 function tierFromLevel(level: number) {
   if (level >= 30) return { name: "Legend", grad: "from-amber-400 via-yellow-300 to-amber-500" };
@@ -42,10 +42,10 @@ export async function fetchIdentityCore(supabase: any, userId: string) {
     prayerRes,
     clubsRes,
     rankingRes,
-    xpSumRes,
+    xpTotal,
     xpFeedRes,
     duaRes,
-    honoursRes,
+    honoursTotal,
   ] = await Promise.all([
     supabase
       .from("profiles")
@@ -85,9 +85,7 @@ export async function fetchIdentityCore(supabase: any, userId: string) {
       .eq("user_id", userId)
       .limit(6),
     supabase.from("club_rankings").select("points,wins,losses,mvp_count").eq("user_id", userId),
-    excludeNonXpReasons(supabase.from("xp_events").select("amount").eq("user_id", userId)).limit(
-      50000,
-    ),
+    readMyTotalXp(supabase).catch(() => 0),
     supabase
       .from("xp_events")
       .select("id,amount,reason,ref_type,ref_id,metadata,created_at")
@@ -100,12 +98,7 @@ export async function fetchIdentityCore(supabase: any, userId: string) {
       .eq("user_id", userId)
       .order("created_at", { ascending: false })
       .limit(3),
-    supabase
-      .from("xp_events")
-      .select("amount")
-      .eq("user_id", userId)
-      .eq("reason", "flex_honours")
-      .limit(50000),
+    readMyHonoursTotal(supabase).catch(() => 0),
   ]);
 
   // Consecutive days with ≥1 logged prayer, anchored to Kuala Lumpur so the
@@ -116,8 +109,8 @@ export async function fetchIdentityCore(supabase: any, userId: string) {
     dates.has(key),
   );
 
-  const xp = (xpSumRes.data ?? []).reduce((a: number, r: any) => a + (r.amount ?? 0), 0);
-  const honours = (honoursRes.data ?? []).reduce((a: number, r: any) => a + (r.amount ?? 0), 0);
+  const xp = Number(xpTotal ?? 0);
+  const honours = Number(honoursTotal ?? 0);
   const { level, xpIntoLevel, xpForNext } = levelFromXp(xp);
   const tier = tierFromLevel(level);
 
@@ -250,10 +243,7 @@ export const getRewards = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId } = context as any;
-    const { data: xpRows } = await excludeNonXpReasons(
-      supabase.from("xp_events").select("amount").eq("user_id", userId),
-    ).limit(50000);
-    const xp = (xpRows ?? []).reduce((a: number, r: any) => a + (r.amount ?? 0), 0);
+    const xp = await readMyTotalXp(supabase).catch(() => 0);
     const { level, xpIntoLevel, xpForNext } = levelFromXp(xp);
 
     // Persist newly-unlocked tiers, then fetch full history.
