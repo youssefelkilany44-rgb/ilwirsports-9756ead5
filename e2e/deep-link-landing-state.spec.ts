@@ -59,10 +59,13 @@ type SeedPayload = {
 };
 
 let seed: SeedPayload | null = null;
+const SEED_SMOKE_SECRET = process.env.SEED_SMOKE_SECRET ?? "";
+const seedHeaders = { authorization: `Bearer ${SEED_SMOKE_SECRET}` };
 
 test.beforeAll(async ({ baseURL }) => {
+  test.skip(!SEED_SMOKE_SECRET, "SEED_SMOKE_SECRET is required for the guarded seed-smoke endpoint");
   const ctx = await pwRequest.newContext({ baseURL });
-  const res = await ctx.get("/api/public/seed-smoke");
+  const res = await ctx.get("/api/public/seed-smoke", { headers: seedHeaders });
   expect(res.status(), "seed-smoke API must be reachable").toBe(200);
   seed = (await res.json()) as SeedPayload;
   expect(seed.ok, "seed-smoke API must return ok=true").toBe(true);
@@ -110,10 +113,12 @@ test.describe("deep-link landing → expected route + UI + API data", () => {
       // Assert SPECIFIC initial data from the API is reachable & matches the
       // seed snapshot from beforeAll — proves the deep-link bundle isn't
       // silently broken by the previously-fixed Rollup server-only leak.
-      const fromPage = await page.evaluate(async () => {
-        const r = await fetch("/api/public/seed-smoke");
+      const fromPage = await page.evaluate(async (secret) => {
+        const r = await fetch("/api/public/seed-smoke", {
+          headers: { authorization: `Bearer ${secret}` },
+        });
         return r.ok ? r.json() : null;
-      });
+      }, SEED_SMOKE_SECRET);
       expect(fromPage, "bundled page must fetch /api/public/seed-smoke").not.toBeNull();
       expect(fromPage.ok).toBe(true);
       expect(fromPage.count).toBe(seed!.count);
@@ -124,15 +129,20 @@ test.describe("deep-link landing → expected route + UI + API data", () => {
       // Render specific seeded values into the live DOM and assert they
       // appear — the page itself executes the fetch and writes the result.
       const expectedSlug = seed!.sample[0].slug;
-      await page.evaluate(async (slug) => {
-        const r = await fetch("/api/public/seed-smoke").then((x) => x.json());
-        const el = document.createElement("div");
-        el.setAttribute("data-testid", "seed-smoke-render");
-        el.textContent = r.sample.map((s: { slug: string }) => s.slug).join(",");
-        document.body.appendChild(el);
-        // touch slug so it's used (linter)
-        return slug;
-      }, expectedSlug);
+      await page.evaluate(
+        async ({ slug, secret }) => {
+          const r = await fetch("/api/public/seed-smoke", {
+            headers: { authorization: `Bearer ${secret}` },
+          }).then((x) => x.json());
+          const el = document.createElement("div");
+          el.setAttribute("data-testid", "seed-smoke-render");
+          el.textContent = r.sample.map((s: { slug: string }) => s.slug).join(",");
+          document.body.appendChild(el);
+          // touch slug so it's used (linter)
+          return slug;
+        },
+        { slug: expectedSlug, secret: SEED_SMOKE_SECRET },
+      );
       await expect(page.locator("[data-testid='seed-smoke-render']")).toContainText(expectedSlug);
 
       expect(

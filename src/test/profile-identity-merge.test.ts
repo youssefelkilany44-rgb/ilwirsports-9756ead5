@@ -61,6 +61,16 @@ function makeFakeSupabase(initial: Store) {
   };
   return {
     from: (t: string) => builder(t),
+    rpc: async (fn: string) => {
+      if (fn === "get_my_total_xp" || fn === "get_my_honours_total") {
+        const rows = (store.xp_events ?? []).filter((r) =>
+          fn === "get_my_total_xp" ? r.reason !== "flex_honours" : r.reason === "flex_honours",
+        );
+        const total = rows.reduce((a, r) => a + Number(r.amount ?? 0), 0);
+        return { data: total, error: null };
+      }
+      return { data: null, error: { message: `unknown rpc ${fn}` } };
+    },
     __store: store,
     __update(table: string, id: string, patch: Row) {
       const arr = store[table] ?? [];
@@ -152,6 +162,19 @@ describe("fetchIdentityCore merges profiles_private into profile", () => {
     expect(out.profile).toMatchObject({ id: USER_ID, display_name: "Yusuf" });
     // Public columns must NOT carry sensitive defaults from the old schema.
     expect(out.profile).not.toHaveProperty("phone");
+  });
+
+  it("reads XP and flex honours through the server-side aggregates", async () => {
+    const s = seed();
+    s.xp_events = [
+      { id: "xp1", user_id: USER_ID, amount: 120, reason: "session_joined" },
+      { id: "xp2", user_id: USER_ID, amount: 30, reason: "flex_honours" },
+      { id: "xp3", user_id: USER_ID, amount: 10, reason: "session_joined" },
+    ];
+    const sb = makeFakeSupabase(s);
+    const out = await fetchIdentityCore(sb, USER_ID);
+    expect(out.identity.xp).toBe(130);
+    expect(out.stats.honours).toBe(30);
   });
 
   it("returns null profile when the user has no public row", async () => {
