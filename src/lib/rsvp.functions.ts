@@ -447,11 +447,10 @@ function prayerCountdown(kickoff: number, now: number) {
 }
 
 export const getVenuePrayerContext = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
   .inputValidator((d: { session_id: string }) =>
     z.object({ session_id: z.string().uuid() }).parse(d),
   )
-  .handler(async ({ data, context }): Promise<VenuePrayerContext> => {
+  .handler(async ({ data }): Promise<VenuePrayerContext> => {
     const unavailable: VenuePrayerContext = {
       prayer: null,
       label: null,
@@ -462,9 +461,28 @@ export const getVenuePrayerContext = createServerFn({ method: "GET" })
       access_verified: false,
     };
 
+    // Signed-out visitors on a public session can read prayer times too.
+    // Signed-in callers keep their JWT; a guest reads with the publishable
+    // (anon) key, so RLS still limits the check to sessions that are public.
+    let callerSupabase: any = null;
+    try {
+      const { createClient } = await import("@supabase/supabase-js");
+      const { getRequest } = await import("@tanstack/react-start/server");
+      const SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+      const SUPABASE_PUBLISHABLE_KEY =
+        process.env.SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+      if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) return unavailable;
+      const auth = getRequest()?.headers.get("authorization") ?? "";
+      callerSupabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+        global: auth ? { headers: { Authorization: auth } } : {},
+        auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
+      });
+    } catch {
+      return unavailable;
+    }
+
     // Check the caller's RLS-visible session before using the session-only
     // cache or a service-role read. A cached private venue is still private.
-    const callerSupabase = context.supabase;
     try {
       const { data: visibleSession, error: visibilityError } = await callerSupabase
         .from("sessions")
@@ -795,5 +813,3 @@ export const getVenuePrayerContext = createServerFn({ method: "GET" })
       ...provenance,
     });
   });
-
-
