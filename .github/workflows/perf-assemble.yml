@@ -1,0 +1,59 @@
+name: perf-assemble
+on:
+  push:
+    branches: [fix/session-detail-perf]
+    paths:
+      - "tmp/perfchunks/READY"
+permissions:
+  contents: write
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/session-detail-perf
+          fetch-depth: 0
+      - name: Apply perf changes
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, shutil
+
+          def apply(s, reps):
+              for old, new in reps:
+                  c = s.count(old)
+                  assert c == 1, (c, old[:80])
+                  s = s.replace(old, new)
+              return s
+
+          prem = [('  isPast = false,\n}: {', '  isPast = false,\n  liveCapacity = true,\n}: {'), ('  isPast?: boolean;\n}) {', '  isPast?: boolean;\n  /**\n   * Subscribe to live capacity changes for this session. Lists that already\n   * render many cards (e.g. /sessions) pass false: each card opening its own\n   * postgres_changes channel would hold one realtime subscription per card.\n   * Those lists use the batched occupancy already returned by the list query\n   * and re-read on focus / manual refresh.\n   */\n  liveCapacity?: boolean;\n}) {'), ('      };\n    }\n    let cancelled = false;\n    setSubStatus("joining");', '      };\n    }\n    if (!liveCapacity) {\n      // No per-card realtime channel on list surfaces: the list query already\n      // returns batched occupancy, and focus / manual refresh keep it current.\n      if (!trustProp || retryAttempt > 0 || refreshNonce > 0) void fetchCount();\n      const onFocus = () => void fetchCount();\n      window.addEventListener("focus", onFocus);\n      setSubStatus("idle");\n      return () => {\n        countRequest.current += 1;\n        window.removeEventListener("focus", onFocus);\n      };\n    }\n    let cancelled = false;\n    setSubStatus("joining");'), ('  }, [s.id, refreshNonce, fetchCount, retryAttempt, userId]);', '  }, [s.id, refreshNonce, fetchCount, retryAttempt, userId, liveCapacity]);'), ('      reconnectSessionCapacity(s.id);\n', '      if (liveCapacity) reconnectSessionCapacity(s.id);\n'), ('    [liveCount, s.id, fetchCount],\n', '    [liveCapacity, liveCount, s.id, fetchCount],\n')]
+          tabs = [('  // Occupancy: every rendered PremiumSessionCard listens through the shared,\n  // server-filtered session-capacity hub (session_id=eq.<id>), and a card\n  // remounting after virtualization re-reads its count. No list-level\n  // unfiltered session_participants channel (it fanned every join in the\n  // app out to every client as an occupancy RPC).\n', '  // Occupancy: the list query already returns batched joined_count per row,\n  // so list cards do NOT open a per-card realtime channel (liveCapacity={false})\n  // — a 30-card page used to hold 30 postgres_changes channels. Cards keep the\n  // list count, re-read on focus / manual refresh, and the detail page keeps\n  // its own realtime subscription. No list-level unfiltered session_participants\n  // channel either (it fanned every join in the app out to every client).\n'), ('      <PremiumSessionCard s={s} highlighted={highlighted} innerRef={innerRef} isPast={isPast} />\n', '      <PremiumSessionCard s={s} highlighted={highlighted} innerRef={innerRef} isPast={isPast} liveCapacity={false} />\n')]
+
+          p = pathlib.Path("src/components/cards/PremiumSessionCard.tsx")
+          p.write_text(apply(p.read_text(), prem))
+
+          t = pathlib.Path("src/routes/_tabs.sessions.tsx")
+          t.write_text(apply(t.read_text(), tabs))
+
+          f = pathlib.Path("src/lib/sessions.functions.ts")
+          s = f.read_text()
+          anchor = 'import { readSessionOccupancy } from "@/lib/session-occupancy";\n'
+          assert s.count(anchor) == 1 and "session-view-dedupe" not in s
+          s = s.replace(anchor, anchor + 'import { claimSessionView } from "@/lib/session-view-dedupe";\n')
+          region = pathlib.Path("tmp/perfchunks/detail_region.txt").read_text()
+          assert region.startswith('export const getSessionDetail = createServerFn({ method: "POST" })')
+          a0 = s.index('export const getSessionDetail = createServerFn({ method: "POST" })')
+          m0 = s.index('/**\n * Host-only, cross-device idempotency guard', a0)
+          s = s[:a0] + region + s[m0:]
+          assert s.count("getSessionDetail = createServerFn") == 1
+          f.write_text(s)
+
+          shutil.rmtree("tmp/perfchunks", ignore_errors=True)
+          os.remove(".github/workflows/perf-assemble.yml")
+          print("assembled OK")
+          PY
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
+          git add -A
+          git commit -m "perf(sessions): parallelize getSessionDetail reads, dedupe session_views, list cards realtime opt-out"
+          git push origin HEAD:fix/session-detail-perf
