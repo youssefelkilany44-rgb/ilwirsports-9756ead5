@@ -53,6 +53,7 @@ import { toast } from "sonner";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { useCommerceQuote } from "@/hooks/useCommerceQuote";
 import { CommerceQuoteSummary } from "@/components/store/CommerceQuoteSummary";
+import { GuestWelcomeDiscountNote } from "@/components/store/GuestWelcomeDiscountNote";
 import { DeliveryCountrySelect, REGION_DISPLAY_CURRENCY } from "@/components/store/DeliveryCountrySelect";
 import { DigitalCurrencySelect } from "@/components/store/DigitalCurrencySelect";
 import { getStoreOffersPublic } from "@/lib/store-offers.functions";
@@ -988,6 +989,7 @@ function GuestCheckoutPage() {
               )}
               {quoteQuery.isError && deliveryNote && <p className="mt-1 text-xs text-pearl/60">{deliveryNote}</p>}
             </div>)}
+          {!user && <GuestWelcomeDiscountNote />}
           <AsyncButton
             type="submit"
             disabled={creationUncertain || missingKit || submit.isPending || !activeQuote || (!orderAttempt && (quoteQuery.isFetching || quoteQuery.isError))}
