@@ -333,10 +333,56 @@ export function installDynamicImportRecovery() {
     recoverFromDynamicImportFailure(event.error ?? event.message, "window-error");
   };
 
+  // Vite fires `vite:preloadError` when a chunk preload (<link rel=modulepreload>
+  // / dynamic import dependency) fails — typically a tab opened before a deploy
+  // asking for an asset hash that no longer exists (e.g. /assets/hand-<old>.js).
+  // Without this the failure surfaces as an unhandled rejection and the tap
+  // appears to do nothing.
+  const onPreloadError = (event: Event) => {
+    const payload = (event as Event & { payload?: unknown }).payload;
+    if (
+      recoverFromDynamicImportFailure(
+        payload ?? "Failed to fetch dynamically imported module",
+        "vite-preload-error",
+      )
+    ) {
+      event.preventDefault();
+    }
+  };
+
+  // Resource load errors (a stale modulepreload/script 404) do not bubble, so
+  // listen in the capture phase and react only to same-origin JS assets.
+  const onResourceError = (event: Event) => {
+    const target = event.target as (HTMLElement & { src?: string; href?: string }) | null;
+    if (!target || target === (window as unknown as EventTarget)) return;
+    let rawUrl = "";
+    if (typeof HTMLScriptElement !== "undefined" && target instanceof HTMLScriptElement) {
+      rawUrl = target.src;
+    } else if (typeof HTMLLinkElement !== "undefined" && target instanceof HTMLLinkElement) {
+      rawUrl = target.href;
+    }
+    if (!rawUrl) return;
+    try {
+      const url = new URL(rawUrl, window.location.origin);
+      if (url.origin !== window.location.origin) return;
+      if (!/\.(?:m?js)$/i.test(url.pathname)) return;
+      recoverFromDynamicImportFailure(
+        new Error(`Failed to fetch dynamically imported module: ${url.pathname}`),
+        "asset-load-error",
+      );
+    } catch {
+      /* ignore malformed URLs */
+    }
+  };
+
   window.addEventListener("unhandledrejection", onUnhandledRejection);
   window.addEventListener("error", onError);
+  window.addEventListener("vite:preloadError", onPreloadError);
+  window.addEventListener("error", onResourceError, true);
   return () => {
     window.removeEventListener("unhandledrejection", onUnhandledRejection);
     window.removeEventListener("error", onError);
+    window.removeEventListener("vite:preloadError", onPreloadError);
+    window.removeEventListener("error", onResourceError, true);
   };
 }

@@ -34,6 +34,7 @@ import { trackVenueTrustLineClick } from "@/lib/venue-badge-analytics";
 
 import { useVenueBadgeFallbackHint } from "@/lib/venue-badge-hint";
 import { friendlyError } from "@/lib/friendly-error";
+import { invalidateSessionListCaches } from "@/lib/session-cache";
 import { formatSessionRangeLong } from "@/lib/format-datetime";
 import { buildGoogleCalendarUrl, buildIcs, downloadIcs } from "@/lib/ics";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -1713,6 +1714,8 @@ function SessionDetailPageInner() {
     try {
       await cancelSeriesFn({ data: { id: sessionId } });
       toast.success(t("sd.toast.cancelled"));
+      qc.invalidateQueries({ queryKey: ["session", sessionId] });
+      await invalidateSessionListCaches(qc);
       navigate({ to: "/sessions" });
     } catch (e: any) {
       console.error("[session-detail] cancel series failed", e);
@@ -1729,6 +1732,8 @@ function SessionDetailPageInner() {
     try {
       await cancelFn({ data: { id: sessionId } });
       toast.success(t("sd.toast.cancelled"));
+      qc.invalidateQueries({ queryKey: ["session", sessionId] });
+      await invalidateSessionListCaches(qc);
       navigate({ to: "/sessions" });
     } catch (e: any) {
       console.error("[session-detail] cancel session failed", e);

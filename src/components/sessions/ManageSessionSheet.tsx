@@ -70,6 +70,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { currentUserId } from "@/lib/current-user";
+import { invalidateSessionListCaches } from "@/lib/session-cache";
 import { SportSettingsPanel } from "@/components/sessions/SportSettingsPanel";
 import { SplitHalvesEditView } from "@/components/sessions/SplitHalvesEditView";
 import { SPLIT_HALVES_RELEASE_ENABLED } from "@/lib/sessions/split-halves";
@@ -300,11 +301,11 @@ function MenuView({
   const deletable = eligibility.data?.deletable === true;
   const deleteMut = useMutation({
     mutationFn: () => deleteSession({ data: { session_id: session.id } }),
-    onSuccess: () => {
+    onSuccess: async () => {
       setDeleteOpen(false);
       toast.success(t("session.delete.success"));
       qc.invalidateQueries({ queryKey: ["session", session.id] });
-      qc.invalidateQueries({ queryKey: ["sessions"] });
+      await invalidateSessionListCaches(qc);
       _onClose();
     },
     onError: (e: any) => {
@@ -862,7 +863,7 @@ function UnifiedEditorView({
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["session", session.id] }),
         qc.invalidateQueries({ queryKey: ["session-change-history", session.id] }),
-        qc.invalidateQueries({ queryKey: ["sessions"] }),
+        invalidateSessionListCaches(qc),
       ]);
       onDone();
     },
@@ -1828,6 +1829,7 @@ function CancelView({
       toast.success(t("manage.cancel.toastOk"));
       qc.invalidateQueries({ queryKey: ["session", session.id] });
       qc.invalidateQueries({ queryKey: ["session-change-history", session.id] });
+      void invalidateSessionListCaches(qc);
       onDone();
     },
     onError: (e: any) => {
@@ -2144,7 +2146,7 @@ function FormatView({ session, onBack }: { session: SessionLite; onBack: () => v
       qc.invalidateQueries({ queryKey: ["session-manage-extras", session.id] }),
       qc.invalidateQueries({ queryKey: ["host-dashboard", session.id] }),
       qc.invalidateQueries({ queryKey: ["session-change-history", session.id] }),
-      qc.invalidateQueries({ queryKey: ["sessions"] }),
+      invalidateSessionListCaches(qc),
     ]);
     await qc.refetchQueries({ queryKey: ["session-manage-extras", session.id] });
   };
@@ -2419,7 +2421,7 @@ function AccessView({
       qc.invalidateQueries({ queryKey: ["host-dashboard", session.id] }),
       qc.invalidateQueries({ queryKey: ["session-change-history", session.id] }),
       qc.invalidateQueries({ queryKey: ["session-access-state", session.id] }),
-      qc.invalidateQueries({ queryKey: ["sessions"] }),
+      invalidateSessionListCaches(qc),
     ]);
     // Force fresh server truth into the editor so pills/inputs reflect
     // exactly what was persisted (including server-side normalisation).

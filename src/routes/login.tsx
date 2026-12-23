@@ -32,7 +32,7 @@ import { AuthShell, AuthField, AuthPrimaryButton, AUTH_TOKENS } from "@/componen
 import { TurnstileWidget } from "@/components/auth/turnstile-widget";
 import { verifyTurnstile } from "@/lib/turnstile.functions";
 import { PasswordStrength, scorePassword } from "@/components/auth/PasswordStrength";
-import { isSafeInternalPath } from "@/lib/redirect-allowlist";
+import { sanitizeLoginRedirect } from "@/lib/redirect-allowlist";
 import { detectInAppWebView, openExternal } from "@/lib/external-open";
 import { safeIsCapacitor } from "@/lib/native-bridge";
 import { useI18n } from "@/lib/i18n";
@@ -138,12 +138,14 @@ export const Route = createFileRoute("/login")({
     oauth_error_description?: string;
   } => {
     const r = (search as Record<string, unknown>).redirect;
+    const safeRedirect = sanitizeLoginRedirect(r);
     const t = (search as Record<string, unknown>).tab;
     const oauthError = (search as Record<string, unknown>).oauth_error;
     const oauthDescription = (search as Record<string, unknown>).oauth_error_description;
-    // Single source of truth for "what counts as a safe internal redirect".
+    // Single source of truth for "what counts as a safe internal redirect",
+    // and never a redirect back to /login itself (nested-login loop guard).
     return {
-      ...(isSafeInternalPath(r) ? { redirect: r } : {}),
+      ...(safeRedirect ? { redirect: safeRedirect } : {}),
       // Deep-linkable auth tab: /signup redirects here with tab=signup.
       ...(t === "signin" || t === "signup" ? { tab: t } : {}),
       ...(typeof oauthError === "string" ? { oauth_error: oauthError } : {}),
@@ -449,7 +451,7 @@ function LoginPage() {
     // OAuth response. The intended post-login destination is preserved in the
     // `next` query param and consumed by /auth/callback after the session is
     // established.
-    const safeNext = isSafeInternalPath(redirectTo) ? redirectTo : "/";
+    const safeNext = sanitizeLoginRedirect(redirectTo) ?? "/";
     const callback = new URL("/auth/callback", window.location.origin);
     if (safeNext !== "/") callback.searchParams.set("next", safeNext);
     try {
@@ -494,7 +496,7 @@ function LoginPage() {
       privacy_version: CURRENT_PRIVACY_VERSION,
       guidelines_version: CURRENT_GUIDELINES_VERSION,
     });
-    const safeNext = isSafeInternalPath(redirectTo) ? redirectTo : "/";
+    const safeNext = sanitizeLoginRedirect(redirectTo) ?? "/";
     const callback = new URL("/auth/callback", window.location.origin);
     if (safeNext !== "/") callback.searchParams.set("next", safeNext);
     try {
@@ -1107,11 +1109,11 @@ function LoginPage() {
               onboardingComplete: onboarded,
             });
           } catch {
-            dest = isSafeInternalPath(search.redirect) ? search.redirect : "/";
+            dest = sanitizeLoginRedirect(search.redirect) ?? "/";
           }
           // Guarantee we leave /login even if soft router navigation stalls on mobile.
           if (typeof window !== "undefined") {
-            const safeDest = isSafeInternalPath(dest) ? dest : "/";
+            const safeDest = sanitizeLoginRedirect(dest) ?? "/";
             window.setTimeout(() => {
               if (window.location.pathname === "/login") {
                 window.location.replace(safeDest);

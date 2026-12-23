@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { FullPageLoader } from "@/components/ui/loading";
 import { reportClientError } from "@/lib/error-reporter";
 import { waitForOAuthSession } from "@/lib/oauth-callback-session";
-import { safeRedirectOr, isSafeInternalPath } from "@/lib/redirect-allowlist";
+import { isSafeInternalPath, sanitizeLoginRedirect } from "@/lib/redirect-allowlist";
 import { resolveNextStep } from "@/lib/next-step";
 import { readCallbackTokens, scrubCallbackUrl } from "@/lib/oauth-callback-tokens";
 import { peekDeepLink, consumeDeepLink } from "@/lib/deferred-deeplink";
@@ -54,7 +54,7 @@ export const Route = createFileRoute("/auth/callback")({
 function savedJoinDestination(): string | null {
   try {
     const pending = peekDeepLink()?.href ?? null;
-    return isSafeInternalPath(pending) ? pending : null;
+    return sanitizeLoginRedirect(pending);
   } catch {
     return null;
   }
@@ -63,7 +63,7 @@ function savedJoinDestination(): string | null {
 function callbackDestination(): string | null {
   if (typeof window === "undefined") return null;
   const raw = new URLSearchParams(window.location.search).get("next");
-  return raw === null ? savedJoinDestination() : safeRedirectOr(raw, "/");
+  return raw === null ? savedJoinDestination() : (sanitizeLoginRedirect(raw) ?? "/");
 }
 
 function CallbackPage() {
@@ -164,7 +164,7 @@ function CallbackPage() {
 
       // Capture the intended destination BEFORE scrubbing broker credentials.
       const explicitNext = params.get("next");
-      next = explicitNext === null ? savedJoinDestination() : safeRedirectOr(explicitNext, "/");
+      next = explicitNext === null ? savedJoinDestination() : (sanitizeLoginRedirect(explicitNext) ?? "/");
       const brokerTokens = readCallbackTokens(window.location.href);
       // The trusted SDK may return a fully established session immediately.
       // Re-reading it from browser storage can lag on mobile; do not wait on

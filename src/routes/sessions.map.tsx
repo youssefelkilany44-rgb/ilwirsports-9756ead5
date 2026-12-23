@@ -26,7 +26,6 @@ import { haptic } from "@/lib/haptics";
 import { attachResizeListeners, createInvalidator, installModalLock } from "@/lib/leaflet-resize";
 import { useSessionParticipation } from "@/hooks/use-session-participation";
 import { supabase } from "@/integrations/supabase/client";
-import { useBackNavigation } from "@/components/navigation/BackButton";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { createBaseLayer, type MapTileProvider } from "@/lib/map/tile-provider";
@@ -89,7 +88,12 @@ const EMPTY_PERSONAL_MAP_SESSION_IDS: ReadonlySet<string> = new Set();
 
 function SessionsMapPage() {
   const navigate = useNavigate();
-  const goBack = useBackNavigation("/sessions");
+  // The control is labelled "Back to sessions" and must always land on the
+  // sessions list — the generic referrer tracker could send it to whatever
+  // tab opened the map (e.g. /library?mode=discover&radius=50).
+  const goBack = useCallback(() => {
+    navigate({ to: "/sessions" });
+  }, [navigate]);
   const geo = useGeoStore();
   const origin = useDiscoveryOrigin();
   const setDiscoveryMode = useDiscoveryMode((s) => s.setMode);

@@ -7,11 +7,13 @@
  * the canonical tab instead of 404. Same pattern as /admin/audit.
  */
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { isSafeInternalPath } from "@/lib/redirect-allowlist";
+import { sanitizeLoginRedirect } from "@/lib/redirect-allowlist";
 
 export const Route = createFileRoute("/signup")({
-  validateSearch: (search: Record<string, unknown>): { redirect?: string } =>
-    isSafeInternalPath(search.redirect) ? { redirect: search.redirect } : {},
+  validateSearch: (search: Record<string, unknown>): { redirect?: string } => {
+    const safe = sanitizeLoginRedirect(search.redirect);
+    return safe ? { redirect: safe } : {};
+  },
   beforeLoad: ({ search }) => {
     throw redirect({
       to: "/login",

@@ -25,7 +25,7 @@ import {
   isBrowseWithoutOnboardingPath,
   isPublicTabPath,
 } from "@/lib/tabs-auth-guard";
-import { buildInternalTarget } from "@/lib/redirect-allowlist";
+import { buildInternalTarget, sanitizeLoginRedirect } from "@/lib/redirect-allowlist";
 
 function TabsPending() {
   return (
@@ -51,9 +51,13 @@ export const Route = createFileRoute("/_tabs")({
       authBoot,
     });
     if (!result.allow) {
+      const target =
+        sanitizeLoginRedirect(result.search?.redirect ?? location.href) ??
+        sanitizeLoginRedirect(location.href) ??
+        "/";
       throw redirect({
         to: "/login",
-        search: { redirect: location.href } as never,
+        search: { redirect: target } as never,
       });
     }
   },
@@ -93,9 +97,14 @@ function TabsLayout() {
       // Public tabs — never eject guests from home, store, product, or sessions discovery pages.
       const p = window.location.pathname;
       if (isPublicTabPath(p)) return;
+      // Never bounce /login onto itself: a second guard firing during the
+      // transition to /login used to nest the redirect param and produce
+      // /login?redirect=%2Flogin%3Fredirect%3D%252Fprofile.
+      if (p === "/login") return;
+      const target = sanitizeLoginRedirect(p + window.location.search) ?? "/";
       navigate({
         to: "/login",
-        search: { redirect: window.location.pathname + window.location.search } as never,
+        search: { redirect: target } as never,
       });
     };
 
@@ -108,7 +117,8 @@ function TabsLayout() {
         // unconfirmed email is an interruption, not a decision to leave. The
         // redirect branch fourteen lines above already does this; this one
         // dropped them at Home after they confirmed.
-        const back = window.location.pathname + window.location.search;
+        const back =
+          sanitizeLoginRedirect(window.location.pathname + window.location.search) ?? "/";
         void supabase.auth
           .signOut()
           .finally(() => navigate({ to: "/login", search: { redirect: back } as never }));
@@ -157,21 +167,26 @@ function TabsLayout() {
       };
       if (cancelled) return;
       if (error) {
-        console.warn("[onboarding-check] query failed — skipping redirect", {
-          userId,
-          table: "profiles",
-          column: "onboarded",
-          ms,
-          error: error?.message ?? String(error),
-        });
+        const message =
+          error instanceof Error
+            ? error.message
+            : String((error as { message?: unknown } | null)?.message ?? error ?? "unknown");
+        const timedOut = error instanceof Error && error.name === "TimeoutError";
+        // A timeout is a slow network / busy main thread on first paint, not a
+        // broken query; the check is advisory, so skip quietly without a
+        // console.warn (and never log an object, which serialises as
+        // "[object Object]" in browser captures).
+        if (timedOut) {
+          console.info(`[onboarding-check] timed out after ${ms}ms — skipping redirect`);
+        } else {
+          console.warn(
+            `[onboarding-check] query failed — skipping redirect (${message})`,
+          );
+        }
         return;
       }
       if (data === null) {
-        console.warn("[onboarding-check] no profile row — skipping redirect", {
-          userId,
-          table: "profiles",
-          ms,
-        });
+        console.info(`[onboarding-check] no profile row — skipping redirect (${ms}ms)`);
         return;
       }
       console.info("[onboarding-check] resolved", {
