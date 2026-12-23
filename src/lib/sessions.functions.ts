@@ -16,6 +16,7 @@ import { resolveActiveMembershipTier } from "@/lib/membership.functions";
 import { notifyCustomerBestEffort } from "@/lib/notify-best-effort";
 import { serviceNotifier } from "@/lib/service-notifier.server";
 import { readSessionOccupancy } from "@/lib/session-occupancy";
+import { claimSessionView } from "@/lib/session-view-dedupe";
 import { SESSION_LIST_WITH_SPORT, RELATED_SESSION_LIST_SELECT } from "@/lib/sessions-list-projection";
 import { singleVisibleSeriesOccurrence } from "@/lib/session-series-visibility";
 import { SPLIT_HALVES_RELEASE_ENABLED, parseSplitHalvesForSport, splitHalvesHasMixedPaymentClasses, splitHalvesPriceForChoice, splitHalvesSegmentsExceedWindow, sessionWindowMinutes } from "@/lib/sessions/split-halves";
@@ -1876,6 +1877,15 @@ export const getSessionDetail = createServerFn({ method: "POST" })
         auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
       });
 
+      // The session row and the verified viewer are independent — issue both
+      // now instead of waiting for the row before asking who is looking.
+      const viewerLookup: Promise<{ data: any; error: any }> = auth
+        ? supabase.auth.getUser().catch((err: any) => ({
+            data: null,
+            error: { message: err?.message ?? String(err) },
+          }))
+        : Promise.resolve({ data: null, error: null });
+
       // Explicit safe projection — NEVER select("*"): sessions.qr_token is
       // column-revoked for anon/authenticated, and a star projection either
       // fails the whole query (permission denied) or silently leaks the
@@ -1907,111 +1917,137 @@ export const getSessionDetail = createServerFn({ method: "POST" })
         return { session: null, participants: [], host: null, error: "QUERY_FAILED" };
       }
       if (!session) return { session: null, participants: [], host: null, error: "NOT_FOUND" };
-      const occupancy = await readSessionOccupancy(supabase, [data.id]).catch(() => {
-        log("warn", "occupancy unavailable");
-        return new Map<string, number>();
-      });
-      (session as any).joined_count = occupancy.get(data.id) ?? null;
+      const sAny = session as any;
 
-      // ── Club-vs-Club fixture hydration ─────────────────────────────────
-      // Challenge sessions carry home/away clubs; resolve crests + names and
-      // each participant's side so the header can render Crest A vs Crest B
-      // and the roster can group by side.
-      let club_fixture: {
-        home: { id: string; name: string; logo_url: string | null } | null;
-        away: { id: string; name: string; logo_url: string | null } | null;
-        sides: Record<string, "home" | "away" | "neutral"> | null;
-      } | null = null;
-      {
-        const sAny = session as any;
-        if (sAny.home_club_id && sAny.away_club_id) {
-          try {
-            const { data: clubsRows } = await supabase
-              .from("clubs")
-              .select("id, name, logo_url")
-              .in("id", [sAny.home_club_id, sAny.away_club_id]);
-            const byId = new Map(((clubsRows ?? []) as any[]).map((c) => [c.id, c]));
-            const mk = (id: string) => {
-              const c = byId.get(id);
-              return c
-                ? { id: c.id, name: c.name, logo_url: (c.logo_url as string) ?? null }
-                : null;
-            };
-            const { data: sideRows } = await supabase
-              .from("session_participant_sides")
-              .select("user_id, side")
-              .eq("session_id", data.id);
-            let sides: Record<string, "home" | "away" | "neutral"> | null = null;
-            if (sideRows) {
-              sides = {};
-              for (const r of sideRows as any[]) sides[r.user_id] = r.side;
-            }
-            club_fixture = {
-              home: mk(sAny.home_club_id),
-              away: mk(sAny.away_club_id),
-              sides,
-            };
-          } catch (fxErr) {
-            log("warn", "club fixture hydration failed", {
-              message: (fxErr as Error)?.message,
-            });
-          }
-        }
-      }
-
-      // Derive a display-friendly city: prefer the joined venues.city, then
+      // Derived display-friendly city: prefer the joined venues.city, then
       // parse the first token of venue_address, else fall back to venue_name.
       // The sessions table no longer stores venue_city — this keeps UIs stable.
       {
-        const s: any = session;
-        const joined = s.venues?.city ?? null;
+        const joined = sAny.venues?.city ?? null;
         const fromAddress =
-          typeof s.venue_address === "string" && s.venue_address.includes(",")
-            ? s.venue_address.split(",").slice(-2, -1)[0]?.trim() || null
+          typeof sAny.venue_address === "string" && sAny.venue_address.includes(",")
+            ? sAny.venue_address.split(",").slice(-2, -1)[0]?.trim() || null
             : null;
-        s.venue_city = joined || fromAddress || s.venue_name || null;
+        sAny.venue_city = joined || fromAddress || sAny.venue_name || null;
       }
 
-      // Resolved from the verified JWT (never from input); gates payment_qr_url below.
-      let viewerId: string | null = null;
-      if (auth) {
+      // ── One parallel wave for everything that depends only on session.id ──
+      // Each of these used to be awaited in sequence (occupancy → clubs →
+      // sides → participant_sides → participants → host → venue badge →
+      // review counts → slug backfill), stacking round-trips on the slowest
+      // page of the app.
+      const occupancyPromise = readSessionOccupancy(supabase, [data.id]).catch(() => {
+        log("warn", "occupancy unavailable");
+        return new Map<string, number>();
+      });
+
+      const clubFixturePromise: Promise<{
+        home: { id: string; name: string; logo_url: string | null } | null;
+        away: { id: string; name: string; logo_url: string | null } | null;
+        sides: Record<string, "home" | "away" | "neutral"> | null;
+      } | null> = (async () => {
+        if (!(sAny.home_club_id && sAny.away_club_id)) return null;
         try {
-          const { data: viewerData, error: viewerError } = await supabase.auth.getUser();
-          viewerId = viewerError ? null : (viewerData?.user?.id ?? null);
-          if (viewerError) {
-            log("warn", "viewer lookup failed", { message: viewerError.message });
-          } else if (viewerId) {
-            const { error: viewError } = await supabase.from("session_views").insert({
-              session_id: data.id,
-              user_id: viewerId,
-            });
-            if (viewError) {
-              log("warn", "session view tracking failed", {
-                user_id: viewerId,
-                code: (viewError as any).code,
-                message: viewError.message,
-                details: (viewError as any).details,
-                hint: (viewError as any).hint,
-              });
-            } else {
-              log("info", "session view tracked", { user_id: viewerId });
-            }
+          const [{ data: clubsRows }, { data: sideRows }] = await Promise.all([
+            supabase
+              .from("clubs")
+              .select("id, name, logo_url")
+              .in("id", [sAny.home_club_id, sAny.away_club_id]),
+            supabase
+              .from("session_participant_sides")
+              .select("user_id, side")
+              .eq("session_id", data.id),
+          ]);
+          const byId = new Map(((clubsRows ?? []) as any[]).map((c) => [c.id, c]));
+          const mk = (id: string) => {
+            const c = byId.get(id);
+            return c
+              ? { id: c.id, name: c.name, logo_url: (c.logo_url as string) ?? null }
+              : null;
+          };
+          let sides: Record<string, "home" | "away" | "neutral"> | null = null;
+          if (sideRows) {
+            sides = {};
+            for (const r of sideRows as any[]) sides[r.user_id] = r.side;
           }
-        } catch (viewErr: any) {
-          log("warn", "session view tracking threw", {
-            message: viewErr?.message ?? String(viewErr),
+          return {
+            home: mk(sAny.home_club_id),
+            away: mk(sAny.away_club_id),
+            sides,
+          };
+        } catch (fxErr) {
+          log("warn", "club fixture hydration failed", {
+            message: (fxErr as Error)?.message,
           });
+          return null;
         }
-      }
+      })();
+
+      const partsAndHostPromise = Promise.all([
+        auth
+          ? supabase
+              .from("session_participants")
+              .select("id, user_id, status, joined_at, rsvp_status, rsvp_eta_min, rsvp_at, position")
+              .eq("session_id", data.id)
+          : Promise.resolve({ data: [], error: null }),
+        supabase
+          .from("profiles")
+          .select("id, display_name, avatar_url, username, is_verified, verified_trigger, display_tier")
+          .eq("id", session.host_id)
+          .maybeSingle(),
+      ]);
+
+      const venueBadgePromise = (async (): Promise<{
+        badge: import("@/lib/venues-utils").VenueBadgeKind;
+        social: {
+          session_count: number;
+          favorite_count: number;
+          recent_session_count: number;
+        } | null;
+      }> => {
+        try {
+          const { attachVenueBadges } = await import("@/lib/venue-badge.server");
+          const [withBadge] = await attachVenueBadges(supabase, [session as any]);
+          return {
+            badge: withBadge?.venue_badge ?? null,
+            social: (withBadge as any)?.venue_social ?? null,
+          };
+        } catch (badgeErr: any) {
+          log("warn", "venue badge attach failed", {
+            message: badgeErr?.message ?? String(badgeErr),
+          });
+          return { badge: null, social: null };
+        }
+      })();
+
+      // A89: QR check-in OR eligible joined non-host review after the game.
+      // The count-only RPC does not expose reviewer identities publicly.
+      const reviewCountsPromise = (async (): Promise<number> => {
+        try {
+          const { data: counts, error: countsError } = await (supabase as any)
+            .rpc("review_validated_player_counts", { _session_ids: [data.id] });
+          if (countsError) {
+            log("warn", "review validation aggregate unavailable", { message: countsError.message });
+            return 0;
+          }
+          return Math.max(0, Number(counts?.[0]?.review_player_count ?? 0) || 0);
+        } catch (countErr: any) {
+          log("warn", "review validation aggregate failed", { message: countErr?.message ?? String(countErr) });
+          return 0;
+        }
+      })();
 
       // Lazy slug backfill — guarantees every shareable URL can render as
       // the premium `/session/<slug>` form instead of leaking the raw UUID.
       // Uses the admin client so it works for any viewer, not just the host.
-      if (!(session as any).slug && process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      const slugBackfillPromise = (async (): Promise<string | null> => {
+        if (sAny.slug || !(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY)) {
+          return null;
+        }
         try {
           const { uniqueSessionSlugFrom } = await import("@/lib/slug");
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-          const titleSeed = (session as any).title?.toString().trim() || "session";
+          const titleSeed = sAny.title?.toString().trim() || "session";
           const exists = async (candidate: string): Promise<boolean> => {
             const { data: hit } = await supabaseAdmin
               .from("sessions")
@@ -2029,28 +2065,85 @@ export const getSessionDetail = createServerFn({ method: "POST" })
               slug_updated_at: new Date().toISOString(),
             } as never)
             .eq("id", data.id);
-          if (!upErr) {
-            (session as any).slug = nextSlug;
-          }
+          if (upErr) return null;
+          return nextSlug;
         } catch (slugErr) {
           log("warn", "slug backfill failed", {
             message: (slugErr as Error)?.message,
           });
+          return null;
+        }
+      })();
+
+      const [
+        occupancy,
+        [{ data: parts, error: partsError }, { data: host, error: hostError }],
+        club_fixture,
+        venueBadgeResult,
+        reviewValidatedCount,
+        nextSlug,
+        { data: viewerData, error: viewerError },
+      ] = await Promise.all([
+        occupancyPromise,
+        partsAndHostPromise,
+        clubFixturePromise,
+        venueBadgePromise,
+        reviewCountsPromise,
+        slugBackfillPromise,
+        viewerLookup,
+      ]);
+
+      sAny.joined_count = occupancy.get(data.id) ?? null;
+      if (nextSlug) sAny.slug = nextSlug;
+
+      const venue_badge = venueBadgeResult.badge;
+      const venue_social = venueBadgeResult.social;
+
+      // Resolved from the verified JWT (never from input); gates payment_qr_url below.
+      let viewerId: string | null = null;
+      if (viewerError) {
+        log("warn", "viewer lookup failed", { message: (viewerError as any).message });
+      } else {
+        viewerId = viewerData?.user?.id ?? null;
+      }
+
+      // View telemetry is fire-and-forget and deduplicated per viewer/session
+      // (see session-view-dedupe): it must neither block the detail render nor
+      // insert a row on every re-render/reload. Analytics reads it per user per
+      // day, so a 30-minute window keeps every signal intact.
+      if (viewerId && claimSessionView(viewerId, data.id)) {
+        const viewWrite = Promise.resolve(
+          supabase.from("session_views").insert({
+            session_id: data.id,
+            user_id: viewerId,
+          }),
+        )
+          .then(({ error: viewError }: any) => {
+            if (viewError) {
+              log("warn", "session view tracking failed", {
+                user_id: viewerId,
+                code: viewError.code,
+                message: viewError.message,
+                details: viewError.details,
+                hint: viewError.hint,
+              });
+            } else {
+              log("info", "session view tracked", { user_id: viewerId });
+            }
+          })
+          .catch((viewErr: any) => {
+            log("warn", "session view tracking threw", {
+              message: viewErr?.message ?? String(viewErr),
+            });
+          });
+        try {
+          const { continueAfterResponse } = await import("@/lib/worker-request-context.server");
+          continueAfterResponse(viewWrite);
+        } catch {
+          /* the pending write still resolves best-effort */
         }
       }
 
-      const [{ data: parts, error: partsError }, { data: host, error: hostError }] =
-        await Promise.all([
-          auth ? supabase
-            .from("session_participants")
-            .select("id, user_id, status, joined_at, rsvp_status, rsvp_eta_min, rsvp_at, position")
-            .eq("session_id", data.id) : Promise.resolve({ data: [], error: null }),
-          supabase
-            .from("profiles")
-            .select("id, display_name, avatar_url, username, is_verified, verified_trigger, display_tier")
-            .eq("id", session.host_id)
-            .maybeSingle(),
-        ]);
       if (partsError) {
         log("warn", "participants query failed", {
           code: (partsError as any).code,
@@ -2067,175 +2160,162 @@ export const getSessionDetail = createServerFn({ method: "POST" })
         });
 
       let participants: any[] = parts ?? [];
+      const hostId = sAny.host_id;
 
-      // Host console: what each player bought and what they paid. Host-only on purpose -
-      // session detail is readable by every participant, and RLS filters rows, not columns,
-      // so the check has to be in code, exactly as the payment QR block below does.
-      // Read-only: `payments` is read here and never written, and the join path is untouched.
-      if (viewerId && viewerId === (session as any).host_id && participants.length > 0) {
+      // ── Second wave: everything that depends on the roster ───────────────
+      // Host-only on purpose - session detail is readable by every participant,
+      // and RLS filters rows, not columns, so the check has to be in code,
+      // exactly as the payment QR block below does.
+      const hostPaymentsPromise = (async (): Promise<{
+        packageByUser: Map<string, number>;
+        paidByUser: Map<string, { amount_cents: number; currency: string }>;
+        halvesCount: number | null;
+      } | null> => {
+        if (!(viewerId && viewerId === hostId && participants.length > 0)) return null;
         const playerIds = participants
           .map((p: any) => p.user_id)
           .filter((id: any): id is string => typeof id === "string" && id.length > 0);
-        if (playerIds.length > 0) {
-          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-          const [bookingsRes, halvesRes, paidRes] = await Promise.all([
-            supabaseAdmin
-              .from("session_split_halves_bookings")
-              .select("user_id, halves_selected")
-              .eq("session_id", data.id)
-              .in("user_id", playerIds),
-            supabaseAdmin
-              .from("session_split_halves")
-              .select("halves_count")
-              .eq("session_id", data.id)
-              .maybeSingle(),
-            supabaseAdmin
-              .from("payments")
-              .select("user_id, amount_cents, currency, status")
-              .eq("session_id", data.id)
-              .in("user_id", playerIds)
-              .in("status", ["succeeded", "pending_review"]),
-          ]);
-          const halvesCount = Number((halvesRes as any)?.data?.halves_count ?? 0) || null;
-          const packageByUser = new Map<string, number>(
-            (((bookingsRes as any)?.data ?? []) as any[]).map((b) => [
-              String(b.user_id),
-              Number(b.halves_selected ?? 0),
-            ]),
-          );
-          const paidByUser = new Map<string, { amount_cents: number; currency: string }>(
-            (((paidRes as any)?.data ?? []) as any[]).map((r) => [
-              String(r.user_id),
-              { amount_cents: Number(r.amount_cents ?? 0), currency: String(r.currency ?? "MYR") },
-            ]),
-          );
-          participants = participants.map((p: any) => ({
-            ...p,
-            package_halves: packageByUser.get(String(p.user_id)) ?? null,
-            halves_count: halvesCount,
-            payment: paidByUser.get(String(p.user_id)) ?? null,
-          }));
-        }
-      }
+        if (!playerIds.length) return null;
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const [bookingsRes, halvesRes, paidRes] = await Promise.all([
+          supabaseAdmin
+            .from("session_split_halves_bookings")
+            .select("user_id, halves_selected")
+            .eq("session_id", data.id)
+            .in("user_id", playerIds),
+          supabaseAdmin
+            .from("session_split_halves")
+            .select("halves_count")
+            .eq("session_id", data.id)
+            .maybeSingle(),
+          supabaseAdmin
+            .from("payments")
+            .select("user_id, amount_cents, currency, status")
+            .eq("session_id", data.id)
+            .in("user_id", playerIds)
+            .in("status", ["succeeded", "pending_review"]),
+        ]);
+        const halvesCount = Number((halvesRes as any)?.data?.halves_count ?? 0) || null;
+        const packageByUser = new Map<string, number>(
+          (((bookingsRes as any)?.data ?? []) as any[]).map((b) => [
+            String(b.user_id),
+            Number(b.halves_selected ?? 0),
+          ]),
+        );
+        const paidByUser = new Map<string, { amount_cents: number; currency: string }>(
+          (((paidRes as any)?.data ?? []) as any[]).map((r) => [
+            String(r.user_id),
+            { amount_cents: Number(r.amount_cents ?? 0), currency: String(r.currency ?? "MYR") },
+          ]),
+        );
+        return { packageByUser, paidByUser, halvesCount };
+      })();
 
       // STD-01: the host's receiving QR encodes bank/phone identity. Never
       // include it in the public/caller-scoped projection: RLS only filters
       // rows, so a column grant would let outsiders bypass this check via the
       // Data API. Fetch with service role only after verifying the JWT and
       // host/active participation; all other viewers get null.
-      {
-        const canSeePaymentQr =
-          !!viewerId &&
-          (viewerId === (session as any).host_id ||
-            participants.some(
-              (p: any) =>
-                p?.user_id === viewerId && (p?.status === "joined" || p?.status === "waitlist"),
-            ));
-        (session as any).payment_qr_url = null;
-        if (canSeePaymentQr && process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
-          try {
-            const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-            const { data: qrRow, error: qrError } = await supabaseAdmin
-              .from("sessions")
-              .select("payment_qr_url")
-              .eq("id", data.id)
-              .maybeSingle();
-            if (qrError) {
-              log("warn", "payment QR read failed", { code: qrError.code });
-            } else {
-              (session as any).payment_qr_url = qrRow?.payment_qr_url ?? null;
-            }
-          } catch (qrError) {
-            log("warn", "payment QR read failed", { message: (qrError as Error).message });
-          }
+      const canSeePaymentQr =
+        !!viewerId &&
+        (viewerId === hostId ||
+          participants.some(
+            (p: any) =>
+              p?.user_id === viewerId && (p?.status === "joined" || p?.status === "waitlist"),
+          ));
+      const paymentQrPromise = (async (): Promise<string | null> => {
+        if (!(canSeePaymentQr && process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY)) {
+          return null;
         }
-      }
-
-      if (participants.length > 0) {
-        const userIds = Array.from(
-          new Set(participants.map((p: any) => p.user_id).filter(Boolean)),
-        );
-        if (userIds.length > 0) {
-          const { data: profs, error: profsError } = await supabase
-            .from("profiles")
-            .select("id, display_name, avatar_url, username, is_verified, verified_trigger, display_tier")
-            .in("id", userIds);
-          if (profsError) {
-            log("warn", "profiles lookup failed", {
-              code: (profsError as any).code,
-              message: profsError.message,
-            });
-          } else {
-            const byId = new Map((profs ?? []).map((p: any) => [p.id, p]));
-            participants = participants.map((p: any) => ({
-              ...p,
-              profiles: byId.get(p.user_id) ?? null,
-            }));
+        try {
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          const { data: qrRow, error: qrError } = await supabaseAdmin
+            .from("sessions")
+            .select("payment_qr_url")
+            .eq("id", data.id)
+            .maybeSingle();
+          if (qrError) {
+            log("warn", "payment QR read failed", { code: qrError.code });
+            return null;
           }
+          return qrRow?.payment_qr_url ?? null;
+        } catch (qrError) {
+          log("warn", "payment QR read failed", { message: (qrError as Error).message });
+          return null;
         }
-      }
+      })();
 
-      // Attach venue_badge so the detail page can show the reputation chip.
-      let venue_badge: import("@/lib/venues-utils").VenueBadgeKind = null;
-      let venue_social: {
-        session_count: number;
-        favorite_count: number;
-        recent_session_count: number;
-      } | null = null;
+      const userIds = Array.from(
+        new Set(participants.map((p: any) => p.user_id).filter(Boolean)),
+      );
+      const profilesPromise =
+        userIds.length > 0
+          ? supabase
+              .from("profiles")
+              .select("id, display_name, avatar_url, username, is_verified, verified_trigger, display_tier")
+              .in("id", userIds)
+          : Promise.resolve({ data: [] as any[], error: null });
 
-      try {
-        const { attachVenueBadges } = await import("@/lib/venue-badge.server");
-        const [withBadge] = await attachVenueBadges(supabase, [session as any]);
-        venue_badge = withBadge?.venue_badge ?? null;
-        venue_social = (withBadge as any)?.venue_social ?? null;
-      } catch (badgeErr: any) {
-        log("warn", "venue badge attach failed", {
-          message: badgeErr?.message ?? String(badgeErr),
-        });
-      }
-      // A89: QR check-in OR eligible joined non-host review after the game.
-      // The count-only RPC does not expose reviewer identities publicly.
-      const hostId = (session as any).host_id;
-      const qrValidatedCount = (participants ?? []).filter(
+      const qrValidatedCount = participants.filter(
         (p: any) => p?.status === "attended" && p?.user_id && p.user_id !== hostId,
       ).length;
-      let reviewValidatedCount = 0;
-      try {
-        const { data: counts, error: countsError } = await (supabase as any)
-          .rpc("review_validated_player_counts", { _session_ids: [data.id] });
-        if (countsError) {
-          log("warn", "review validation aggregate unavailable", { message: countsError.message });
-        } else {
-          reviewValidatedCount = Math.max(0, Number(counts?.[0]?.review_player_count ?? 0));
-        }
-      } catch (countErr: any) {
-        log("warn", "review validation aggregate failed", { message: countErr?.message ?? String(countErr) });
-      }
-      const validated_attendance_count = (session as any).status === "cancelled"
-        ? 0 : qrValidatedCount + reviewValidatedCount;
+      const validated_attendance_count =
+        sAny.status === "cancelled" ? 0 : qrValidatedCount + reviewValidatedCount;
       const is_validated_session = validated_attendance_count >= 1;
 
       // Cross-device idempotency for the "session validated" celebration:
       // record persists forever once shown, so it never re-fires on another
       // device or after logout. Only meaningful to the host.
-      let validation_celebration_seen = false;
-      if (is_validated_session && auth) {
-        try {
-          const { data: viewerData } = await supabase.auth.getUser();
-          if (viewerData?.user?.id === hostId) {
-            const { data: seenRow } = await supabase
-              .from("session_validation_celebrations")
-              .select("session_id")
-              .eq("session_id", data.id)
-              .maybeSingle();
-            validation_celebration_seen = !!seenRow;
-          }
-        } catch (celebErr: any) {
-          log("warn", "celebration seen lookup failed", {
-            message: celebErr?.message ?? String(celebErr),
+      const celebrationPromise: Promise<{ data: any; error: any }> =
+        is_validated_session && viewerId && viewerId === hostId
+          ? Promise.resolve(
+              supabase
+                .from("session_validation_celebrations")
+                .select("session_id")
+                .eq("session_id", data.id)
+                .maybeSingle(),
+            ).catch((celebErr: any) => {
+              log("warn", "celebration seen lookup failed", {
+                message: celebErr?.message ?? String(celebErr),
+              });
+              return { data: null, error: null };
+            })
+          : Promise.resolve({ data: null, error: null });
+
+      const [hostPayments, paymentQrValue, profilesRes, celebrationRes] = await Promise.all([
+        hostPaymentsPromise,
+        paymentQrPromise,
+        profilesPromise,
+        celebrationPromise,
+      ]);
+
+      if (hostPayments) {
+        participants = participants.map((p: any) => ({
+          ...p,
+          package_halves: hostPayments.packageByUser.get(String(p.user_id)) ?? null,
+          halves_count: hostPayments.halvesCount,
+          payment: hostPayments.paidByUser.get(String(p.user_id)) ?? null,
+        }));
+      }
+
+      sAny.payment_qr_url = paymentQrValue ?? null;
+
+      if (userIds.length > 0) {
+        if ((profilesRes as any).error) {
+          log("warn", "profiles lookup failed", {
+            code: ((profilesRes as any).error as any).code,
+            message: (profilesRes as any).error.message,
           });
+        } else {
+          const byId = new Map((((profilesRes as any).data ?? []) as any[]).map((p: any) => [p.id, p]));
+          participants = participants.map((p: any) => ({
+            ...p,
+            profiles: byId.get(p.user_id) ?? null,
+          }));
         }
       }
+
+      const validation_celebration_seen = !!celebrationRes?.data;
 
       return {
         session: {

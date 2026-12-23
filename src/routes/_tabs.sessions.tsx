@@ -705,11 +705,12 @@ function SessionsPage() {
     listIdsRef.current = new Set(list.map((s: any) => s.id));
   }, [list]);
 
-  // Occupancy: every rendered PremiumSessionCard listens through the shared,
-  // server-filtered session-capacity hub (session_id=eq.<id>), and a card
-  // remounting after virtualization re-reads its count. No list-level
-  // unfiltered session_participants channel (it fanned every join in the
-  // app out to every client as an occupancy RPC).
+  // Occupancy: the list query already returns batched joined_count per row,
+  // so list cards do NOT open a per-card realtime channel (liveCapacity={false})
+  // — a 30-card page used to hold 30 postgres_changes channels. Cards keep the
+  // list count, re-read on focus / manual refresh, and the detail page keeps
+  // its own realtime subscription. No list-level unfiltered session_participants
+  // channel either (it fanned every join in the app out to every client).
 
   // List-level realtime: reflect host lock/unlock (joins_locked) and
   // status changes on every listed card — no manual refresh needed. Updates
@@ -1363,7 +1364,7 @@ function SessionRow({
       )}
       aria-label={isPast ? t("sessions.status.pastSession") : undefined}
     >
-      <PremiumSessionCard s={s} highlighted={highlighted} innerRef={innerRef} isPast={isPast} />
+      <PremiumSessionCard s={s} highlighted={highlighted} innerRef={innerRef} isPast={isPast} liveCapacity={false} />
       {isPast && !isCancelled && s?.id && (
         <div data-testid="history-session-review-actions" className="relative z-50 mt-2 flex flex-col gap-2 rounded-xl border border-emerald-core/25 bg-onyx/70 p-2">
           <button type="button" aria-label={`Copy a ready-to-send review invitation for ${s.title || "this session"}`}

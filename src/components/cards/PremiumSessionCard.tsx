@@ -254,6 +254,7 @@ function PremiumSessionCardImpl({
   variant = "list",
   innerRef,
   isPast = false,
+  liveCapacity = true,
 }: {
   s: PremiumSession;
   highlighted?: boolean;
@@ -261,6 +262,14 @@ function PremiumSessionCardImpl({
   innerRef?: React.Ref<HTMLDivElement>;
   /** Past or cancelled session — joining/waitlist actions are disabled. */
   isPast?: boolean;
+  /**
+   * Subscribe to live capacity changes for this session. Lists that already
+   * render many cards (e.g. /sessions) pass false: each card opening its own
+   * postgres_changes channel would hold one realtime subscription per card.
+   * Those lists use the batched occupancy already returned by the list query
+   * and re-read on focus / manual refresh.
+   */
+  liveCapacity?: boolean;
 }) {
   const { t, locale } = useI18n();
   const navigate = useNavigate();
@@ -389,6 +398,18 @@ function PremiumSessionCardImpl({
         window.removeEventListener("focus", onFocus);
       };
     }
+    if (!liveCapacity) {
+      // No per-card realtime channel on list surfaces: the list query already
+      // returns batched occupancy, and focus / manual refresh keep it current.
+      if (!trustProp || retryAttempt > 0 || refreshNonce > 0) void fetchCount();
+      const onFocus = () => void fetchCount();
+      window.addEventListener("focus", onFocus);
+      setSubStatus("idle");
+      return () => {
+        countRequest.current += 1;
+        window.removeEventListener("focus", onFocus);
+      };
+    }
     let cancelled = false;
     setSubStatus("joining");
 
@@ -423,7 +444,7 @@ function PremiumSessionCardImpl({
     // The prop count is read at (re)subscribe time only; a prop count change
     // is applied by the prop->state sync effect above, not by a refetch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [s.id, refreshNonce, fetchCount, retryAttempt, userId]);
+  }, [s.id, refreshNonce, fetchCount, retryAttempt, userId, liveCapacity]);
 
   // Backoff retry: when the channel errors, schedule another reconnect
   // attempt using `nextBackoffMs` and surface the wait time so the UI can
@@ -468,10 +489,10 @@ function PremiumSessionCardImpl({
       // and rebuilds it, which on top of the reconnect is a second
       // reconstruction per click — the old hub rebuilt onto the dying channel
       // object and the card silently stopped receiving updates.
-      reconnectSessionCapacity(s.id);
+      if (liveCapacity) reconnectSessionCapacity(s.id);
       void fetchCount();
     },
-    [liveCount, s.id, fetchCount],
+    [liveCapacity, liveCount, s.id, fetchCount],
   );
 
   // Derived numbers via shared pure helper (unit-tested separately).
