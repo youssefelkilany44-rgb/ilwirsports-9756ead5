@@ -44,6 +44,8 @@ export const commerceCopy = {
     "cart.guestSaved": "Saved in this browser",
     "cart.guestSavedNote": "One item, kept on this device only. It is not linked to an account.",
     "cart.guestContinue": "Continue to checkout",
+    "commerce.welcome.accountOnly":
+      "New to ILWIR? The 10% first-order welcome discount is applied automatically when you check out signed in to an ILWIR account. Guest checkout is priced without it.",
   },
   ms: {
     "commerce.quote.volume": "Diskaun kuantiti",
@@ -93,6 +95,8 @@ export const commerceCopy = {
     "cart.guestSaved": "Disimpan dalam pelayar ini",
     "cart.guestSavedNote": "Satu item, disimpan pada peranti ini sahaja. Ia tidak terikat pada akaun.",
     "cart.guestContinue": "Teruskan ke pembayaran",
+    "commerce.welcome.accountOnly":
+      "Baru di ILWIR? Diskaun selamat datang 10% untuk pesanan pertama digunakan secara automatik apabila anda membuat pembayaran sambil log masuk ke akaun ILWIR. Pembayaran tetamu tidak termasuk diskaun ini.",
   },
   ar: {
     "commerce.quote.volume": "خصم الكمية",
@@ -136,6 +140,8 @@ export const commerceCopy = {
     "cart.guestSaved": "محفوظ في هذا المتصفح",
     "cart.guestSavedNote": "عنصر واحد، محفوظ على هذا الجهاز فقط. غير مرتبط بأي حساب.",
     "cart.guestContinue": "المتابعة إلى الدفع",
+    "commerce.welcome.accountOnly":
+      "جديد على ILWIR؟ خصم الترحيب 10% على الطلب الأول يُطبَّق تلقائيًا عند الدفع وأنت مسجّل الدخول إلى حساب ILWIR. الدفع كزائر لا يتضمن هذا الخصم.",
   },
   id: {
     "commerce.quote.volume": "Diskon jumlah",
@@ -184,6 +190,8 @@ export const commerceCopy = {
     "cart.guestSaved": "Disimpan di peramban ini",
     "cart.guestSavedNote": "Satu item, hanya disimpan di perangkat ini. Tidak terhubung ke akun.",
     "cart.guestContinue": "Lanjutkan ke pembayaran",
+    "commerce.welcome.accountOnly":
+      "Baru di ILWIR? Diskon selamat datang 10% untuk pesanan pertama diterapkan otomatis saat Anda checkout dengan masuk ke akun ILWIR. Checkout tamu tidak menyertakan diskon ini.",
   },
   tr: {
     "commerce.quote.volume": "Adet indirimi",
@@ -229,6 +237,8 @@ export const commerceCopy = {
     "cart.guestSaved": "Bu tarayıcıda kayıtlı",
     "cart.guestSavedNote": "Tek ürün, yalnızca bu cihazda saklanır. Bir hesaba bağlı değildir.",
     "cart.guestContinue": "Ödemeye devam et",
+    "commerce.welcome.accountOnly":
+      "ILWIR'de yeni misiniz? İlk sipariş için %10 hoş geldin indirimi, ILWIR hesabınıza giriş yaparak ödeme yaptığınızda otomatik uygulanır. Misafir ödeme bu indirimi içermez.",
   },
   ur: {
     "commerce.quote.volume": "تعداد پر رعایت",
@@ -277,6 +287,8 @@ export const commerceCopy = {
     "cart.guestSaved": "اس براؤزر میں محفوظ",
     "cart.guestSavedNote": "ایک آئٹم، صرف اس ڈیوائس پر محفوظ۔ کسی اکاؤنٹ سے منسلک نہیں۔",
     "cart.guestContinue": "ادائیگی پر جائیں",
+    "commerce.welcome.accountOnly":
+      "ILWIR پر نئے ہیں؟ پہلی خریداری پر 10٪ خوش آمدید رعایت اس وقت خودکار طور پر لاگو ہوتی ہے جب آپ ILWIR اکاؤنٹ میں سائن ان کر کے ادائیگی کرتے ہیں۔ مہمان ادائیگی میں یہ رعایت شامل نہیں ہے۔",
   },
   fr: {
     "commerce.quote.volume": "Remise sur quantité",
@@ -326,6 +338,8 @@ export const commerceCopy = {
     "cart.guestSaved": "Enregistré dans ce navigateur",
     "cart.guestSavedNote": "Un article, conservé sur cet appareil uniquement. Il n'est lié à aucun compte.",
     "cart.guestContinue": "Continuer vers le paiement",
+    "commerce.welcome.accountOnly":
+      "Nouveau sur ILWIR ? La remise de bienvenue de 10 % sur votre première commande s'applique automatiquement au paiement lorsque vous êtes connecté à un compte ILWIR. Le paiement invité n'en bénéficie pas.",
   },
   zh: {
     "cart.loadError": "购物袋加载失败。",
@@ -349,5 +363,7 @@ export const commerceCopy = {
     "cart.guestSaved": "已保存在此浏览器",
     "cart.guestSavedNote": "仅一件商品，只保存在此设备上，不与账户关联。",
     "cart.guestContinue": "继续结账",
+    "commerce.welcome.accountOnly":
+      "初到 ILWIR？首次下单的 10% 迎新折扣会在您登录 ILWIR 账户结账时自动应用。访客结账不包含此折扣。",
   },
 } as const;
