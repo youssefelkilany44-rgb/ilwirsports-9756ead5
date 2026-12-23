@@ -41,7 +41,9 @@ export default function YourTeamCallout({ sessionId, meId }: Props) {
   const { data } = useQuery({
     queryKey: ["session-fixtures", sessionId],
     queryFn: () => snapshotFn({ data: { session_id: sessionId } }) as any,
-    enabled: !!sessionId,
+    // The snapshot is read through an auth-only server fn; without a signed-in
+    // viewer (meId null) it 401ed for signed-out visitors on the session page.
+    enabled: !!sessionId && !!meId,
   });
 
   // The team sheet (lineup) and fixtures are two different records. Before the
