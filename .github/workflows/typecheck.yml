@@ -13,14 +13,11 @@ jobs:
           ref: fix/e2e-small-bugs
           fetch-depth: 0
       - name: Apply prepared fixes
-        env:
-          PATCH_URL: "[[file-download-link-FBRZ]]"
         run: |
           set -euo pipefail
-          curl -fsSL --retry 3 -o /tmp/fix.patch "$PATCH_URL"
-          wc -c /tmp/fix.patch
-          git apply --whitespace=nowarn /tmp/fix.patch
+          git apply --whitespace=nowarn tmp/e2e-small-fixes.patch
           git checkout origin/main -- .github/workflows/typecheck.yml
+          git rm -q tmp/e2e-small-fixes.patch
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A

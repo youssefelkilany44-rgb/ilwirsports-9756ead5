@@ -1,0 +1,680 @@
+--- a/src/lib/next-step.ts
++++ b/src/lib/next-step.ts
+@@ -11,7 +11,7 @@
+  *   3. Not yet onboarded → /onboarding.
+  *   4. Default → /.
+  */
+-import { isSafeInternalPath } from "@/lib/redirect-allowlist";
++import { sanitizeLoginRedirect } from "@/lib/redirect-allowlist";
+ 
+ export type NextStepContext = {
+   /** ?redirect= param captured from the URL (sign-in deep-link). */
+@@ -26,7 +26,7 @@
+ 
+ export function resolveNextStep(ctx: NextStepContext): string {
+   const redirect = ctx.redirect?.trim();
+-  const safeRedirect = redirect && isSafeInternalPath(redirect) ? redirect : null;
++  const safeRedirect = redirect ? sanitizeLoginRedirect(redirect) : null;
+ 
+   // Loop guards: never honor a redirect that points back at a step the
+   // user has just cleared, or at an auth surface they came from.
+--- a/src/lib/redirect-allowlist.ts
++++ b/src/lib/redirect-allowlist.ts
+@@ -32,6 +32,48 @@
+   return isSafeInternalPath(input) ? input : fallback;
+ }
+ 
++const LOGIN_PATH = "/login";
++const MAX_REDIRECT_UNWRAP_DEPTH = 4;
++
++function pathnameOf(path: string): string {
++  return path.split(/[?#]/, 1)[0] ?? "";
++}
++
++function isLoginPath(path: string): boolean {
++  const pathname = pathnameOf(path).replace(/\/+$/, "") || "/";
++  return pathname.toLowerCase() === LOGIN_PATH;
++}
++
++/**
++ * Sanitize a `?redirect=` destination on an auth page.
++ *
++ * Unlike `isSafeInternalPath`, this also rejects any destination that points
++ * back at `/login`: redirecting to login from login is what produced the
++ * double-encoded loop `/login?redirect=%2Flogin%3Fredirect%3D%252Fprofile`.
++ * A nested `/login?redirect=<next>` is unwrapped to its inner destination so
++ * the user still lands where they meant to go, and anything unsafe returns
++ * null (callers omit the param or fall back to "/").
++ */
++export function sanitizeLoginRedirect(input: unknown): string | null {
++  let candidate: unknown = input;
++  for (let depth = 0; depth < MAX_REDIRECT_UNWRAP_DEPTH; depth++) {
++    if (!isSafeInternalPath(candidate)) return null;
++    if (!isLoginPath(candidate)) return candidate;
++    const queryStart = candidate.indexOf("?");
++    if (queryStart === -1) return null;
++    const query = candidate.slice(queryStart + 1).split("#", 1)[0] ?? "";
++    let inner: string | null = null;
++    try {
++      inner = new URLSearchParams(query).get("redirect");
++    } catch {
++      inner = null;
++    }
++    if (!inner || inner === candidate) return null;
++    candidate = inner;
++  }
++  return null;
++}
++
+ /**
+  * Compose a same-origin redirect target from TanStack Router location parts.
+  *
+--- a/src/lib/dynamic-import-recovery.ts
++++ b/src/lib/dynamic-import-recovery.ts
+@@ -333,10 +333,56 @@
+     recoverFromDynamicImportFailure(event.error ?? event.message, "window-error");
+   };
+ 
++  // Vite fires `vite:preloadError` when a chunk preload (<link rel=modulepreload>
++  // / dynamic import dependency) fails — typically a tab opened before a deploy
++  // asking for an asset hash that no longer exists (e.g. /assets/hand-<old>.js).
++  // Without this the failure surfaces as an unhandled rejection and the tap
++  // appears to do nothing.
++  const onPreloadError = (event: Event) => {
++    const payload = (event as Event & { payload?: unknown }).payload;
++    if (
++      recoverFromDynamicImportFailure(
++        payload ?? "Failed to fetch dynamically imported module",
++        "vite-preload-error",
++      )
++    ) {
++      event.preventDefault();
++    }
++  };
++
++  // Resource load errors (a stale modulepreload/script 404) do not bubble, so
++  // listen in the capture phase and react only to same-origin JS assets.
++  const onResourceError = (event: Event) => {
++    const target = event.target as (HTMLElement & { src?: string; href?: string }) | null;
++    if (!target || target === (window as unknown as EventTarget)) return;
++    let rawUrl = "";
++    if (typeof HTMLScriptElement !== "undefined" && target instanceof HTMLScriptElement) {
++      rawUrl = target.src;
++    } else if (typeof HTMLLinkElement !== "undefined" && target instanceof HTMLLinkElement) {
++      rawUrl = target.href;
++    }
++    if (!rawUrl) return;
++    try {
++      const url = new URL(rawUrl, window.location.origin);
++      if (url.origin !== window.location.origin) return;
++      if (!/\.(?:m?js)$/i.test(url.pathname)) return;
++      recoverFromDynamicImportFailure(
++        new Error(`Failed to fetch dynamically imported module: ${url.pathname}`),
++        "asset-load-error",
++      );
++    } catch {
++      /* ignore malformed URLs */
++    }
++  };
++
+   window.addEventListener("unhandledrejection", onUnhandledRejection);
+   window.addEventListener("error", onError);
++  window.addEventListener("vite:preloadError", onPreloadError);
++  window.addEventListener("error", onResourceError, true);
+   return () => {
+     window.removeEventListener("unhandledrejection", onUnhandledRejection);
+     window.removeEventListener("error", onError);
+-  };
+-}
++    window.removeEventListener("vite:preloadError", onPreloadError);
++    window.removeEventListener("error", onResourceError, true);
++  };
++}
+--- a/src/routes/sessions.map.tsx
++++ b/src/routes/sessions.map.tsx
+@@ -26,7 +26,6 @@
+ import { attachResizeListeners, createInvalidator, installModalLock } from "@/lib/leaflet-resize";
+ import { useSessionParticipation } from "@/hooks/use-session-participation";
+ import { supabase } from "@/integrations/supabase/client";
+-import { useBackNavigation } from "@/components/navigation/BackButton";
+ import { useMotionPreference } from "@/hooks/use-motion-preference";
+ import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
+ import { createBaseLayer, type MapTileProvider } from "@/lib/map/tile-provider";
+@@ -89,7 +88,12 @@
+ 
+ function SessionsMapPage() {
+   const navigate = useNavigate();
+-  const goBack = useBackNavigation("/sessions");
++  // The control is labelled "Back to sessions" and must always land on the
++  // sessions list — the generic referrer tracker could send it to whatever
++  // tab opened the map (e.g. /library?mode=discover&radius=50).
++  const goBack = useCallback(() => {
++    navigate({ to: "/sessions" });
++  }, [navigate]);
+   const geo = useGeoStore();
+   const origin = useDiscoveryOrigin();
+   const setDiscoveryMode = useDiscoveryMode((s) => s.setMode);
+--- a/src/routes/login.tsx
++++ b/src/routes/login.tsx
+@@ -32,7 +32,7 @@
+ import { TurnstileWidget } from "@/components/auth/turnstile-widget";
+ import { verifyTurnstile } from "@/lib/turnstile.functions";
+ import { PasswordStrength, scorePassword } from "@/components/auth/PasswordStrength";
+-import { isSafeInternalPath } from "@/lib/redirect-allowlist";
++import { sanitizeLoginRedirect } from "@/lib/redirect-allowlist";
+ import { detectInAppWebView, openExternal } from "@/lib/external-open";
+ import { safeIsCapacitor } from "@/lib/native-bridge";
+ import { useI18n } from "@/lib/i18n";
+@@ -138,12 +138,14 @@
+     oauth_error_description?: string;
+   } => {
+     const r = (search as Record<string, unknown>).redirect;
++    const safeRedirect = sanitizeLoginRedirect(r);
+     const t = (search as Record<string, unknown>).tab;
+     const oauthError = (search as Record<string, unknown>).oauth_error;
+     const oauthDescription = (search as Record<string, unknown>).oauth_error_description;
+-    // Single source of truth for "what counts as a safe internal redirect".
++    // Single source of truth for "what counts as a safe internal redirect",
++    // and never a redirect back to /login itself (nested-login loop guard).
+     return {
+-      ...(isSafeInternalPath(r) ? { redirect: r } : {}),
++      ...(safeRedirect ? { redirect: safeRedirect } : {}),
+       // Deep-linkable auth tab: /signup redirects here with tab=signup.
+       ...(t === "signin" || t === "signup" ? { tab: t } : {}),
+       ...(typeof oauthError === "string" ? { oauth_error: oauthError } : {}),
+@@ -449,7 +451,7 @@
+     // OAuth response. The intended post-login destination is preserved in the
+     // `next` query param and consumed by /auth/callback after the session is
+     // established.
+-    const safeNext = isSafeInternalPath(redirectTo) ? redirectTo : "/";
++    const safeNext = sanitizeLoginRedirect(redirectTo) ?? "/";
+     const callback = new URL("/auth/callback", window.location.origin);
+     if (safeNext !== "/") callback.searchParams.set("next", safeNext);
+     try {
+@@ -494,7 +496,7 @@
+       privacy_version: CURRENT_PRIVACY_VERSION,
+       guidelines_version: CURRENT_GUIDELINES_VERSION,
+     });
+-    const safeNext = isSafeInternalPath(redirectTo) ? redirectTo : "/";
++    const safeNext = sanitizeLoginRedirect(redirectTo) ?? "/";
+     const callback = new URL("/auth/callback", window.location.origin);
+     if (safeNext !== "/") callback.searchParams.set("next", safeNext);
+     try {
+@@ -1107,11 +1109,11 @@
+               onboardingComplete: onboarded,
+             });
+           } catch {
+-            dest = isSafeInternalPath(search.redirect) ? search.redirect : "/";
++            dest = sanitizeLoginRedirect(search.redirect) ?? "/";
+           }
+           // Guarantee we leave /login even if soft router navigation stalls on mobile.
+           if (typeof window !== "undefined") {
+-            const safeDest = isSafeInternalPath(dest) ? dest : "/";
++            const safeDest = sanitizeLoginRedirect(dest) ?? "/";
+             window.setTimeout(() => {
+               if (window.location.pathname === "/login") {
+                 window.location.replace(safeDest);
+--- a/src/routes/signup.tsx
++++ b/src/routes/signup.tsx
+@@ -7,11 +7,13 @@
+  * the canonical tab instead of 404. Same pattern as /admin/audit.
+  */
+ import { createFileRoute, redirect } from "@tanstack/react-router";
+-import { isSafeInternalPath } from "@/lib/redirect-allowlist";
++import { sanitizeLoginRedirect } from "@/lib/redirect-allowlist";
+ 
+ export const Route = createFileRoute("/signup")({
+-  validateSearch: (search: Record<string, unknown>): { redirect?: string } =>
+-    isSafeInternalPath(search.redirect) ? { redirect: search.redirect } : {},
++  validateSearch: (search: Record<string, unknown>): { redirect?: string } => {
++    const safe = sanitizeLoginRedirect(search.redirect);
++    return safe ? { redirect: safe } : {};
++  },
+   beforeLoad: ({ search }) => {
+     throw redirect({
+       to: "/login",
+--- a/src/routes/onboarding.tsx
++++ b/src/routes/onboarding.tsx
+@@ -35,7 +35,7 @@
+ import { notifyProfileUpdated } from "@/lib/profile-cache.functions";
+ import { requestPushPermission, isPushSupported, getCurrentPermission } from "@/lib/fcm";
+ import { AvatarCropModal } from "@/components/onboarding/AvatarCropModal";
+-import { isSafeInternalPath } from "@/lib/redirect-allowlist";
++import { sanitizeLoginRedirect } from "@/lib/redirect-allowlist";
+ import { resolveNextStep } from "@/lib/next-step";
+ import { AuthBootGate } from "@/components/auth/AuthBootGate";
+ import { useI18n } from "@/lib/i18n";
+@@ -244,7 +244,8 @@
+     const r = raw.redirect;
+     const s = raw.section;
+     const out: { redirect?: string; section?: "sports" | "gender" | "phone" } = {};
+-    if (isSafeInternalPath(r)) out.redirect = r;
++    const safe = sanitizeLoginRedirect(r);
++    if (safe) out.redirect = safe;
+     if (s === "sports" || s === "gender" || s === "phone") out.section = s;
+     return out;
+   },
+--- a/src/routes/auth.callback.tsx
++++ b/src/routes/auth.callback.tsx
+@@ -5,7 +5,7 @@
+ import { FullPageLoader } from "@/components/ui/loading";
+ import { reportClientError } from "@/lib/error-reporter";
+ import { waitForOAuthSession } from "@/lib/oauth-callback-session";
+-import { safeRedirectOr, isSafeInternalPath } from "@/lib/redirect-allowlist";
++import { isSafeInternalPath, sanitizeLoginRedirect } from "@/lib/redirect-allowlist";
+ import { resolveNextStep } from "@/lib/next-step";
+ import { readCallbackTokens, scrubCallbackUrl } from "@/lib/oauth-callback-tokens";
+ import { peekDeepLink, consumeDeepLink } from "@/lib/deferred-deeplink";
+@@ -54,7 +54,7 @@
+ function savedJoinDestination(): string | null {
+   try {
+     const pending = peekDeepLink()?.href ?? null;
+-    return isSafeInternalPath(pending) ? pending : null;
++    return sanitizeLoginRedirect(pending);
+   } catch {
+     return null;
+   }
+@@ -63,7 +63,7 @@
+ function callbackDestination(): string | null {
+   if (typeof window === "undefined") return null;
+   const raw = new URLSearchParams(window.location.search).get("next");
+-  return raw === null ? savedJoinDestination() : safeRedirectOr(raw, "/");
++  return raw === null ? savedJoinDestination() : (sanitizeLoginRedirect(raw) ?? "/");
+ }
+ 
+ function CallbackPage() {
+@@ -164,7 +164,7 @@
+ 
+       // Capture the intended destination BEFORE scrubbing broker credentials.
+       const explicitNext = params.get("next");
+-      next = explicitNext === null ? savedJoinDestination() : safeRedirectOr(explicitNext, "/");
++      next = explicitNext === null ? savedJoinDestination() : (sanitizeLoginRedirect(explicitNext) ?? "/");
+       const brokerTokens = readCallbackTokens(window.location.href);
+       // The trusted SDK may return a fully established session immediately.
+       // Re-reading it from browser storage can lag on mobile; do not wait on
+--- a/src/routes/_tabs.tsx
++++ b/src/routes/_tabs.tsx
+@@ -25,7 +25,7 @@
+   isBrowseWithoutOnboardingPath,
+   isPublicTabPath,
+ } from "@/lib/tabs-auth-guard";
+-import { buildInternalTarget } from "@/lib/redirect-allowlist";
++import { buildInternalTarget, sanitizeLoginRedirect } from "@/lib/redirect-allowlist";
+ 
+ function TabsPending() {
+   return (
+@@ -51,9 +51,13 @@
+       authBoot,
+     });
+     if (!result.allow) {
++      const target =
++        sanitizeLoginRedirect(result.search?.redirect ?? location.href) ??
++        sanitizeLoginRedirect(location.href) ??
++        "/";
+       throw redirect({
+         to: "/login",
+-        search: { redirect: location.href } as never,
++        search: { redirect: target } as never,
+       });
+     }
+   },
+@@ -93,9 +97,14 @@
+       // Public tabs — never eject guests from home, store, product, or sessions discovery pages.
+       const p = window.location.pathname;
+       if (isPublicTabPath(p)) return;
++      // Never bounce /login onto itself: a second guard firing during the
++      // transition to /login used to nest the redirect param and produce
++      // /login?redirect=%2Flogin%3Fredirect%3D%252Fprofile.
++      if (p === "/login") return;
++      const target = sanitizeLoginRedirect(p + window.location.search) ?? "/";
+       navigate({
+         to: "/login",
+-        search: { redirect: window.location.pathname + window.location.search } as never,
++        search: { redirect: target } as never,
+       });
+     };
+ 
+@@ -108,7 +117,8 @@
+         // unconfirmed email is an interruption, not a decision to leave. The
+         // redirect branch fourteen lines above already does this; this one
+         // dropped them at Home after they confirmed.
+-        const back = window.location.pathname + window.location.search;
++        const back =
++          sanitizeLoginRedirect(window.location.pathname + window.location.search) ?? "/";
+         void supabase.auth
+           .signOut()
+           .finally(() => navigate({ to: "/login", search: { redirect: back } as never }));
+@@ -157,21 +167,26 @@
+       };
+       if (cancelled) return;
+       if (error) {
+-        console.warn("[onboarding-check] query failed — skipping redirect", {
+-          userId,
+-          table: "profiles",
+-          column: "onboarded",
+-          ms,
+-          error: error?.message ?? String(error),
+-        });
++        const message =
++          error instanceof Error
++            ? error.message
++            : String((error as { message?: unknown } | null)?.message ?? error ?? "unknown");
++        const timedOut = error instanceof Error && error.name === "TimeoutError";
++        // A timeout is a slow network / busy main thread on first paint, not a
++        // broken query; the check is advisory, so skip quietly without a
++        // console.warn (and never log an object, which serialises as
++        // "[object Object]" in browser captures).
++        if (timedOut) {
++          console.info(`[onboarding-check] timed out after ${ms}ms — skipping redirect`);
++        } else {
++          console.warn(
++            `[onboarding-check] query failed — skipping redirect (${message})`,
++          );
++        }
+         return;
+       }
+       if (data === null) {
+-        console.warn("[onboarding-check] no profile row — skipping redirect", {
+-          userId,
+-          table: "profiles",
+-          ms,
+-        });
++        console.info(`[onboarding-check] no profile row — skipping redirect (${ms}ms)`);
+         return;
+       }
+       console.info("[onboarding-check] resolved", {
+--- a/src/components/sessions/ManageSessionSheet.tsx
++++ b/src/components/sessions/ManageSessionSheet.tsx
+@@ -70,6 +70,7 @@
+ } from "@/components/ui/alert-dialog";
+ import { supabase } from "@/integrations/supabase/client";
+ import { currentUserId } from "@/lib/current-user";
++import { invalidateSessionListCaches } from "@/lib/session-cache";
+ import { SportSettingsPanel } from "@/components/sessions/SportSettingsPanel";
+ import { SplitHalvesEditView } from "@/components/sessions/SplitHalvesEditView";
+ import { SPLIT_HALVES_RELEASE_ENABLED } from "@/lib/sessions/split-halves";
+@@ -300,11 +301,11 @@
+   const deletable = eligibility.data?.deletable === true;
+   const deleteMut = useMutation({
+     mutationFn: () => deleteSession({ data: { session_id: session.id } }),
+-    onSuccess: () => {
++    onSuccess: async () => {
+       setDeleteOpen(false);
+       toast.success(t("session.delete.success"));
+       qc.invalidateQueries({ queryKey: ["session", session.id] });
+-      qc.invalidateQueries({ queryKey: ["sessions"] });
++      await invalidateSessionListCaches(qc);
+       _onClose();
+     },
+     onError: (e: any) => {
+@@ -862,7 +863,7 @@
+       await Promise.all([
+         qc.invalidateQueries({ queryKey: ["session", session.id] }),
+         qc.invalidateQueries({ queryKey: ["session-change-history", session.id] }),
+-        qc.invalidateQueries({ queryKey: ["sessions"] }),
++        invalidateSessionListCaches(qc),
+       ]);
+       onDone();
+     },
+@@ -1828,6 +1829,7 @@
+       toast.success(t("manage.cancel.toastOk"));
+       qc.invalidateQueries({ queryKey: ["session", session.id] });
+       qc.invalidateQueries({ queryKey: ["session-change-history", session.id] });
++      void invalidateSessionListCaches(qc);
+       onDone();
+     },
+     onError: (e: any) => {
+@@ -2144,7 +2146,7 @@
+       qc.invalidateQueries({ queryKey: ["session-manage-extras", session.id] }),
+       qc.invalidateQueries({ queryKey: ["host-dashboard", session.id] }),
+       qc.invalidateQueries({ queryKey: ["session-change-history", session.id] }),
+-      qc.invalidateQueries({ queryKey: ["sessions"] }),
++      invalidateSessionListCaches(qc),
+     ]);
+     await qc.refetchQueries({ queryKey: ["session-manage-extras", session.id] });
+   };
+@@ -2419,7 +2421,7 @@
+       qc.invalidateQueries({ queryKey: ["host-dashboard", session.id] }),
+       qc.invalidateQueries({ queryKey: ["session-change-history", session.id] }),
+       qc.invalidateQueries({ queryKey: ["session-access-state", session.id] }),
+-      qc.invalidateQueries({ queryKey: ["sessions"] }),
++      invalidateSessionListCaches(qc),
+     ]);
+     // Force fresh server truth into the editor so pills/inputs reflect
+     // exactly what was persisted (including server-side normalisation).
+--- a/src/routes/sessions.$sessionId.tsx
++++ b/src/routes/sessions.$sessionId.tsx
+@@ -34,6 +34,7 @@
+ 
+ import { useVenueBadgeFallbackHint } from "@/lib/venue-badge-hint";
+ import { friendlyError } from "@/lib/friendly-error";
++import { invalidateSessionListCaches } from "@/lib/session-cache";
+ import { formatSessionRangeLong } from "@/lib/format-datetime";
+ import { buildGoogleCalendarUrl, buildIcs, downloadIcs } from "@/lib/ics";
+ import { useEffect, useRef, useState, type ReactNode } from "react";
+@@ -1713,6 +1714,8 @@
+     try {
+       await cancelSeriesFn({ data: { id: sessionId } });
+       toast.success(t("sd.toast.cancelled"));
++      qc.invalidateQueries({ queryKey: ["session", sessionId] });
++      await invalidateSessionListCaches(qc);
+       navigate({ to: "/sessions" });
+     } catch (e: any) {
+       console.error("[session-detail] cancel series failed", e);
+@@ -1729,6 +1732,8 @@
+     try {
+       await cancelFn({ data: { id: sessionId } });
+       toast.success(t("sd.toast.cancelled"));
++      qc.invalidateQueries({ queryKey: ["session", sessionId] });
++      await invalidateSessionListCaches(qc);
+       navigate({ to: "/sessions" });
+     } catch (e: any) {
+       console.error("[session-detail] cancel session failed", e);
+--- /dev/null
++++ b/src/lib/session-cache.ts
+@@ -0,0 +1,31 @@
++import type { QueryClient } from "@tanstack/react-query";
++
++/**
++ * Query roots that render session lists, cards, maps and host dashboards.
++ *
++ * A session row appears in several caches at once (nearby discovery,
++ * my-sessions groups, joined ids, the map). After a host edits or cancels a
++ * session only invalidating `["session", id]` left `/sessions` showing the old
++ * title / 1 of 2 joined state until a manual reload.
++ */
++export const SESSION_LIST_QUERY_KEYS = [
++  ["sessions"],
++  ["nearby-sessions"],
++  ["my-sessions-grouped"],
++  ["my-joined-session-ids"],
++  ["nearby-sessions-map"],
++  ["session-map-hosted"],
++  ["host-dashboard"],
++] as const;
++
++type Invalidator = Pick<QueryClient, "invalidateQueries">;
++
++/**
++ * Invalidate every session-list cache so lists/maps refetch after a host
++ * edit, cancel or delete. Returns when all invalidations are scheduled.
++ */
++export function invalidateSessionListCaches(qc: Invalidator): Promise<unknown> {
++  return Promise.all(
++    SESSION_LIST_QUERY_KEYS.map((queryKey) => qc.invalidateQueries({ queryKey: [...queryKey] })),
++  );
++}
+--- /dev/null
++++ b/src/test/e2e-small-fixes.test.ts
+@@ -0,0 +1,171 @@
++// @vitest-environment jsdom
++/**
++ * Regression tests for the 24 Dec signed-in E2E small fixes:
++ *  - login redirect sanitizer never points back at /login (unwraps nesting)
++ *  - session list caches all invalidate after edit/cancel
++ *  - stale chunk 404 / vite:preloadError triggers the existing recovery reload
++ *  - map back button targets /sessions
++ */
++import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
++import { readFileSync } from "node:fs";
++import { join } from "node:path";
++
++const reportClientError = vi.fn(async () => {});
++vi.mock("@/lib/error-reporter", () => ({
++  reportClientError: (...a: unknown[]) => reportClientError(...(a as [])),
++}));
++vi.mock("sonner", () => ({ toast: vi.fn() }));
++
++import { sanitizeLoginRedirect } from "@/lib/redirect-allowlist";
++import { resolveNextStep } from "@/lib/next-step";
++import { invalidateSessionListCaches } from "@/lib/session-cache";
++import { installDynamicImportRecovery } from "@/lib/dynamic-import-recovery";
++
++const reloadSpy = vi.fn();
++
++beforeEach(() => {
++  sessionStorage.clear();
++  reloadSpy.mockClear();
++  vi.useFakeTimers();
++  Object.defineProperty(window, "location", {
++    configurable: true,
++    value: {
++      pathname: "/sessions",
++      href: "https://app.example.com/sessions",
++      origin: "https://app.example.com",
++      reload: reloadSpy,
++    },
++  });
++  document.getElementById("ilwir-manual-refresh")?.remove();
++});
++
++afterEach(() => {
++  vi.useRealTimers();
++});
++
++describe("sanitizeLoginRedirect", () => {
++  it("keeps ordinary internal destinations", () => {
++    expect(sanitizeLoginRedirect("/profile")).toBe("/profile");
++    expect(sanitizeLoginRedirect("/sessions/abc?tab=chat")).toBe("/sessions/abc?tab=chat");
++    expect(sanitizeLoginRedirect("/")).toBe("/");
++  });
++
++  it("never returns a /login destination", () => {
++    expect(sanitizeLoginRedirect("/login")).toBeNull();
++    expect(sanitizeLoginRedirect("/login/")).toBeNull();
++    expect(sanitizeLoginRedirect("/login?tab=signup")).toBeNull();
++  });
++
++  it("unwraps double-encoded nested login redirects", () => {
++    expect(sanitizeLoginRedirect("/login?redirect=%2Fprofile")).toBe("/profile");
++    expect(
++      sanitizeLoginRedirect("/login?redirect=%2Flogin%3Fredirect%3D%252Fprofile"),
++    ).toBe("/profile");
++  });
++
++  it("rejects unsafe values (including unsafe inner redirects)", () => {
++    expect(sanitizeLoginRedirect("https://evil.example")).toBeNull();
++    expect(sanitizeLoginRedirect("//evil.example")).toBeNull();
++    expect(sanitizeLoginRedirect("/login?redirect=https%3A%2F%2Fevil.example")).toBeNull();
++    expect(sanitizeLoginRedirect(null)).toBeNull();
++    expect(sanitizeLoginRedirect(undefined)).toBeNull();
++  });
++
++  it("resolveNextStep unwraps a nested login redirect instead of bouncing", () => {
++    expect(
++      resolveNextStep({
++        redirect: "/login?redirect=%2Flogin%3Fredirect%3D%252Fprofile",
++        onboardingComplete: true,
++      }),
++    ).toBe("/profile");
++    expect(resolveNextStep({ redirect: "/login", onboardingComplete: true })).toBe("/");
++  });
++});
++
++describe("session list cache invalidation", () => {
++  it("invalidates every cache that renders session lists or maps", async () => {
++    const invalidateQueries = vi.fn(async () => undefined);
++    await invalidateSessionListCaches({ invalidateQueries } as never);
++    const roots = invalidateQueries.mock.calls.map((call) => {
++      const arg = call[0] as { queryKey: string[] };
++      return arg.queryKey[0];
++    });
++    expect(roots).toEqual(
++      expect.arrayContaining([
++        "sessions",
++        "nearby-sessions",
++        "my-sessions-grouped",
++        "my-joined-session-ids",
++        "nearby-sessions-map",
++        "session-map-hosted",
++        "host-dashboard",
++      ]),
++    );
++  });
++
++  it("the session manage sheet and session detail cancel use the shared helper", () => {
++    const sheet = readFileSync(
++      join(__dirname, "..", "components", "sessions", "ManageSessionSheet.tsx"),
++      "utf8",
++    );
++    const detail = readFileSync(
++      join(__dirname, "..", "routes", "sessions.$sessionId.tsx"),
++      "utf8",
++    );
++    expect(sheet).toContain("invalidateSessionListCaches(qc)");
++    expect(detail).toContain("invalidateSessionListCaches(qc)");
++  });
++});
++
++describe("stale asset / preload recovery", () => {
++  it("reloads once on vite:preloadError", () => {
++    const uninstall = installDynamicImportRecovery();
++    const event = new Event("vite:preloadError", { cancelable: true });
++    Object.defineProperty(event, "payload", {
++      value: new Error("Failed to fetch dynamically imported module: /assets/hand-old.js"),
++    });
++    window.dispatchEvent(event);
++    expect(event.defaultPrevented).toBe(true);
++    vi.advanceTimersByTime(500);
++    expect(reloadSpy).toHaveBeenCalledTimes(1);
++    uninstall();
++  });
++
++  it("reloads once when a same-origin JS asset 404s", () => {
++    const uninstall = installDynamicImportRecovery();
++    const script = document.createElement("script");
++    script.src = "https://app.example.com/assets/hand-C_NPXTIp.js";
++    script.dispatchEvent(new Event("error"));
++    vi.advanceTimersByTime(500);
++    expect(reloadSpy).toHaveBeenCalledTimes(1);
++    uninstall();
++  });
++
++  it("ignores image and cross-origin resource errors", () => {
++    const uninstall = installDynamicImportRecovery();
++    const img = document.createElement("img");
++    img.src = "https://app.example.com/wood-pattern.webp";
++    img.dispatchEvent(new Event("error"));
++    const thirdParty = document.createElement("script");
++    thirdParty.src = "https://cdn.example.net/widget.js";
++    thirdParty.dispatchEvent(new Event("error"));
++    vi.advanceTimersByTime(500);
++    expect(reloadSpy).not.toHaveBeenCalled();
++    uninstall();
++  });
++});
++
++describe("map back link and onboarding check handling", () => {
++  it("map back button goes straight to /sessions instead of the referrer", () => {
++    const src = readFileSync(join(__dirname, "..", "routes", "sessions.map.tsx"), "utf8");
++    expect(src).not.toContain('useBackNavigation("/sessions")');
++    expect(src).toContain('navigate({ to: "/sessions" })');
++  });
++
++  it("onboarding-check logs a string and treats timeouts as benign", () => {
++    const src = readFileSync(join(__dirname, "..", "routes", "_tabs.tsx"), "utf8");
++    expect(src).toContain("timed out after");
++    expect(src).toContain("query failed — skipping redirect (");
++    expect(src).not.toContain('console.warn("[onboarding-check] query failed — skipping redirect", {');
++  });
++});
