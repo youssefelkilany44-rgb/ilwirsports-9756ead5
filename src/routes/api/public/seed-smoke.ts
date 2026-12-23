@@ -1,21 +1,36 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { timingSafeEqual } from "node:crypto";
 
 /**
- * Public CI smoke endpoint — proves the bundled app can reach the database
- * and read seeded rows. Designed for the build-smoke job:
- *   1. CI seeds a known row into `sports` (idempotent).
- *   2. CI hits /api/public/seed-smoke and asserts the seed slug appears.
- *   3. Deep-link Playwright fetches the same payload from inside the page
- *      to prove the bundled client can also reach it.
+ * Guarded CI smoke endpoint — proves the bundled app can reach the database
+ * and read seeded rows. It uses the service-role client, so it is not public:
+ * callers must send `Authorization: Bearer <SEED_SMOKE_SECRET>` and the
+ * endpoint answers 404 when the secret is not configured or does not match
+ * (nothing about the service-role path is reachable anonymously).
  *
  * Returns a stable, RLS-safe projection of public.sports + a row-count
- * sentinel. Service-role admin client is used inside the handler to keep
- * server-only imports out of the client bundle.
+ * sentinel. Service-role admin client is imported lazily inside the handler
+ * after the guard so server-only imports stay out of the client bundle.
  */
+function seedSmokeAuthorized(request: Request): boolean {
+  const expected = process.env.SEED_SMOKE_SECRET;
+  if (!expected) return false;
+  const header = request.headers.get("authorization") || "";
+  const match = header.match(/^Bearer\s+(.+)$/i);
+  const presented = match?.[1]?.trim();
+  if (!presented) return false;
+  const a = Buffer.from(presented);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
 export const Route = createFileRoute("/api/public/seed-smoke")({
   server: {
     handlers: {
-      GET: async () => {
+      GET: async ({ request }) => {
+        if (!seedSmokeAuthorized(request)) {
+          return new Response("Not Found", { status: 404 });
+        }
         try {
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
           const { data, error, count } = await supabaseAdmin

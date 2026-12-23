@@ -28,25 +28,45 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
  *  correction is skipped rather than computed from a truncated set. */
 const MAX_MEMBER_ROWS = 1000;
 
+/** Short process-local cache so one /sessions render does not repeat the read. */
+const REAL_IDS_TTL_MS = 30_000;
+let cachedRealIds: { value: Set<string> | null; at: number } | null = null;
+let inflightRealIds: Promise<Set<string> | null> | null = null;
+
 /**
  * User ids whose account is classified `real`.
  *
- * Returns null when the classification read itself failed (callers fail open).
- * An empty set is a successful read that found no real account.
+ * Cached briefly (30s per server instance) so public renders do not issue a
+ * full account_classifications scan on every request. Returns null when the
+ * classification read itself failed (callers fail open). An empty set is a
+ * successful read that found no real account.
  */
 export async function realAccountUserIds(): Promise<Set<string> | null> {
+  if (cachedRealIds && Date.now() - cachedRealIds.at < REAL_IDS_TTL_MS) {
+    return cachedRealIds.value;
+  }
+  if (inflightRealIds) return inflightRealIds;
+  inflightRealIds = (async (): Promise<Set<string> | null> => {
+    try {
+      const { data, error } = await supabaseAdmin
+        .from("account_classifications")
+        .select("user_id, account_kind")
+        .eq("account_kind", "real");
+      if (error || !data) return null;
+      const ids = (data as Array<{ user_id: string | null }>)
+        .map((row) => row.user_id)
+        .filter((id): id is string => !!id);
+      return new Set(ids);
+    } catch {
+      return null;
+    }
+  })();
   try {
-    const { data, error } = await supabaseAdmin
-      .from("account_classifications")
-      .select("user_id, account_kind")
-      .eq("account_kind", "real");
-    if (error || !data) return null;
-    const ids = (data as Array<{ user_id: string | null }>)
-      .map((row) => row.user_id)
-      .filter((id): id is string => !!id);
-    return new Set(ids);
-  } catch {
-    return null;
+    const value = await inflightRealIds;
+    cachedRealIds = { value, at: Date.now() };
+    return value;
+  } finally {
+    inflightRealIds = null;
   }
 }
 
