@@ -132,7 +132,9 @@ describe("stale asset / preload recovery", () => {
     const uninstall = installDynamicImportRecovery();
     const script = document.createElement("script");
     script.src = "https://app.example.com/assets/hand-C_NPXTIp.js";
+    document.body.appendChild(script);
     script.dispatchEvent(new Event("error"));
+    script.remove();
     vi.advanceTimersByTime(500);
     expect(reloadSpy).toHaveBeenCalledTimes(1);
     uninstall();
@@ -142,10 +144,14 @@ describe("stale asset / preload recovery", () => {
     const uninstall = installDynamicImportRecovery();
     const img = document.createElement("img");
     img.src = "https://app.example.com/wood-pattern.webp";
+    document.body.appendChild(img);
     img.dispatchEvent(new Event("error"));
+    img.remove();
     const thirdParty = document.createElement("script");
     thirdParty.src = "https://cdn.example.net/widget.js";
+    document.body.appendChild(thirdParty);
     thirdParty.dispatchEvent(new Event("error"));
+    thirdParty.remove();
     vi.advanceTimersByTime(500);
     expect(reloadSpy).not.toHaveBeenCalled();
     uninstall();
