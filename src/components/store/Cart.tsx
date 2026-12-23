@@ -515,6 +515,10 @@ export function Cart({ source, mode, embedded = false }: CartProps) {
   }
 
   const items = data?.items ?? [];
+  // A guest's saved line lives in this browser, not in the server cart — but it
+  // is still a line in the bag. Counting it keeps the drawer header and the
+  // container state from announcing an empty bag beside it (23 Dec 2026).
+  const bagLineCount = items.length > 0 ? items.length : guestLine ? 1 : 0;
 
   if (source === "live" && lapsed && items.length === 0) {
     return (
@@ -535,7 +539,7 @@ export function Cart({ source, mode, embedded = false }: CartProps) {
 
   return (
     <div
-      data-testid={items.length === 0 ? "cart-empty-container" : "cart-success"}
+      data-testid={bagLineCount === 0 ? "cart-empty-container" : "cart-success"}
       className={embedded
         ? "min-w-0 p-4 pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)]"
         : "mx-auto max-w-2xl p-5 pb-[calc(var(--bottom-nav-h)+3rem)]"}
@@ -558,7 +562,7 @@ export function Cart({ source, mode, embedded = false }: CartProps) {
             </>
           ) : (
             <p className="text-xs text-mist" role="status">
-              {items.length === 0 ? "Your bag is empty" : `${items.length} ${items.length === 1 ? "line" : "lines"} in your bag`}
+              {bagLineCount === 0 ? "Your bag is empty" : `${bagLineCount} ${bagLineCount === 1 ? "line" : "lines"} in your bag`}
             </p>
           )}
         </div>

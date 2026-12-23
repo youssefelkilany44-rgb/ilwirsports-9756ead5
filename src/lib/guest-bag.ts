@@ -26,6 +26,17 @@ export type GuestBagLine = {
 
 export const GUEST_BAG_KEY = "ilwir.guest.bag.v1";
 
+/**
+ * The add-to-cart flow carries `price` in major units (ringgit) — the same
+ * number analytics sends as `value`. The guest bag snapshot stores integer
+ * cents (`priceCents`). Copying the ringgit number straight into that field
+ * made a RM 35.00 line show as RM 0.35 in the bag (live check, 23 Dec 2026).
+ */
+export function guestBagPriceCents(price: number | null | undefined): number | null {
+  if (typeof price !== "number" || !Number.isFinite(price) || price < 0) return null;
+  return Math.round(price * 100);
+}
+
 function storage(): Storage | null {
   try {
     if (typeof window === "undefined" || !window.localStorage) return null;
