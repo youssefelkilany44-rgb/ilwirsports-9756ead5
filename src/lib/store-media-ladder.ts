@@ -8,6 +8,9 @@ const BUNDLED_LADDER_IMAGES = new Set([
   "system-accessories",
 ]);
 
+/** Widths generated beside each bundled ladder master (never upscaled). */
+export const BUNDLED_LADDER_WIDTHS = [320, 480, 640, 960] as const;
+
 export function isBundledStoreLadderImage(value: string | null | undefined): boolean {
   if (!value || value.startsWith("//")) return false;
   try {
@@ -20,4 +23,24 @@ export function isBundledStoreLadderImage(value: string | null | undefined): boo
   } catch {
     return false;
   }
+}
+
+/**
+ * Responsive srcSet for a bundled /store ladder image, or null for any other
+ * URL. Every rung is a real file shipped beside the PNG master (the same set
+ * the product gallery serves), so a phone can download a 320-960px WebP
+ * instead of the 1254px master. The top rung is the full-size WebP only,
+ * because no full-size AVIF exists.
+ */
+export function bundledStoreLadderSrcSet(
+  value: string | null | undefined,
+  fmt: "webp" | "avif" = "webp",
+): string | null {
+  if (!isBundledStoreLadderImage(value)) return null;
+  const url = value as string;
+  const parts = BUNDLED_LADDER_WIDTHS.map(
+    (w) => `${url.replace(/\.png(\?|#|$)/i, `-${w}.${fmt}$1`)} ${w}w`,
+  );
+  if (fmt === "webp") parts.push(`${url.replace(/\.png(\?|#|$)/i, ".webp$1")} 1254w`);
+  return parts.join(", ");
 }
