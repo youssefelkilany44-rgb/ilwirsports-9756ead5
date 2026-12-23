@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { generateSessionMotivations } from "@/lib/session-motivation.functions";
+import { useAuth } from "@/lib/auth";
 
 export type MotivationSession = {
   id: string;
@@ -19,13 +20,16 @@ export type MotivationSession = {
  */
 export function useSessionMotivations(sessions: MotivationSession[]) {
   const fn = useServerFn(generateSessionMotivations);
+  const { user } = useAuth();
   const ids = sessions
     .map((s) => s.id)
     .sort()
     .join("|");
   return useQuery({
     queryKey: ["session-motivations", ids],
-    enabled: sessions.length > 0,
+    // Signed-in viewers only: the AI labels are member-only and the server fn
+    // requires auth (a signed-out session page was firing a 401 here).
+    enabled: sessions.length > 0 && !!user?.id,
     staleTime: 60 * 60 * 1000,
     gcTime: 2 * 60 * 60 * 1000,
     retry: false,

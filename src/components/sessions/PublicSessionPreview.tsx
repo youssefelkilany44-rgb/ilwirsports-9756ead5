@@ -5,8 +5,11 @@
  * single primary CTA that preserves the deep link via ?redirect=.
  */
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { motion } from "framer-motion";
 import { Link } from "@tanstack/react-router";
+import { getPublicSessionHost } from "@/lib/public-session-host.functions";
 import { LineupPitch } from "@/components/lineup/LineupPitch";
 import { LineupTeamTabs } from "@/components/lineup/LineupTeamTabs";
 import type { LineupView } from "@/components/lineup/types";
@@ -68,6 +71,24 @@ export function PublicSessionPreview({
   lineup?: LineupView | null;
 }) {
   const [lineupTeam, setLineupTeam] = useState<number>(lineup?.teams[0]?.index ?? 0);
+  // Host avatar for the signed-out preview: the loader only carries the host's
+  // display name, so the public profile photo is read separately (public
+  // session only, public profile columns only).
+  const hostFn = useServerFn(getPublicSessionHost);
+  const previewSessionId = (() => {
+    const m = /^\/sessions\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:[/?#]|$)/i.exec(
+      redirectPath,
+    );
+    return m ? m[1] : null;
+  })();
+  const hostQ = useQuery({
+    queryKey: ["public-session-host", previewSessionId],
+    enabled: !!previewSessionId,
+    staleTime: 10 * 60_000,
+    retry: false,
+    queryFn: () => hostFn({ data: { session_id: previewSessionId! } }),
+  });
+  const hostAvatarUrl = hostQ.data?.avatarUrl ?? null;
   // Do not hide public SSR facts behind the second client-side preview request.
   const publicTitle = data?.title ?? initialPreview?.title ?? null;
   const publicSport = data?.sportName ?? initialPreview?.sportName ?? null;
@@ -130,7 +151,16 @@ export function PublicSessionPreview({
         </motion.h1>
 
         {publicHost && (
-          <p className="mt-2 text-sm text-mist">
+          <p className="mt-2 flex items-center gap-2 text-sm text-mist">
+            {hostAvatarUrl && (
+              <img
+                src={hostAvatarUrl}
+                alt=""
+                width={24}
+                height={24}
+                className="h-6 w-6 shrink-0 rounded-full object-cover object-center"
+              />
+            )}
             Hosted by <span className="text-pearl">{publicHost}</span>
           </p>
         )}

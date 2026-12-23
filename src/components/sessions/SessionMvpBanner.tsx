@@ -56,6 +56,9 @@ export function SessionMvpBanner({
   const { data } = useQuery({
     queryKey: ["mvp-awards", sessionId],
     queryFn: () => fn({ data: { session_id: sessionId } }),
+    // Awards are read through an auth-only server fn; don't fire it for a
+    // signed-out visitor (it 401s and the banner has nothing to show anyway).
+    enabled: !!currentUserId,
   });
 
   // Realtime: any insert/delete on this session's awards refreshes everything
