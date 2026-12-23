@@ -34,6 +34,8 @@ export interface SessionListFilter {
   barakah: boolean;
   liveOnly: boolean;
   sortMode: "soonest" | "nearest";
+  /** Selected radius in km. Absent in unit tests that do not exercise distance. */
+  radiusKm?: number;
 }
 
 /** How to order the nearby list. `subTab` is the raw sub-tab, NOT a deferred copy. */
@@ -41,6 +43,8 @@ export interface NearbyListSort {
   sortMode: "soonest" | "nearest";
   subTab: string;
   isMineTab: boolean;
+  /** "Show all distances": skip the client-side radius guard. */
+  ignoreRadius?: boolean;
 }
 
 /** A map pin. Coordinates are already known to exist on the source row. */
@@ -82,6 +86,19 @@ export function deriveNearbyList<T = any>(
     )
       return false;
     if (filters.barakah && !s.prayer_break) return false;
+    // Mirror the server's radius filter on the client so a charted row outside
+    // the chosen radius (including one kept by placeholderData while the new
+    // page loads) never renders. Unknown distance stays visible, matching the
+    // server rule that null distance is not proof the row is outside.
+    if (
+      !sort.ignoreRadius &&
+      typeof filters.radiusKm === "number" &&
+      Number.isFinite(filters.radiusKm) &&
+      typeof s.distance_km === "number" &&
+      Number.isFinite(s.distance_km) &&
+      s.distance_km > filters.radiusKm
+    )
+      return false;
     if (filters.liveOnly) {
       if (s.joined_count == null) return false;
       const cap = Math.max(1, s.capacity ?? 0);
