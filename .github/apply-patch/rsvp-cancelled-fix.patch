@@ -1,0 +1,766 @@
+diff --git a/src/lib/session-detail-state.ts b/src/lib/session-detail-state.ts
+--- a/src/lib/session-detail-state.ts
++++ b/src/lib/session-detail-state.ts
+@@ -15,6 +15,7 @@
+  *   1. a thrown/rejected query after `retry: 2` (rawData undefined, stable404 false)
+  *   2. any non-NOT_FOUND payload code (notably QUERY_FAILED)
+  *   3. NOT_FOUND with missStreak === 1 and nothing scheduled to refetch
++ *      (since 2026-12-24: NOT_FOUND settles at once — see the case below)
+  *
+  * This module makes the indefinite skeleton unreachable BY CONSTRUCTION: once
+  * `msSinceMount` exceeds {@link SESSION_DETAIL_SETTLE_DEADLINE_MS} with no
+@@ -168,12 +169,15 @@
+   if (payload && payload.session == null && typeof payload.error === "string") {
+     switch (payload.error as GetSessionDetailErrorCode | string) {
+       case "NOT_FOUND":
+-        // A single transient null right after a mutation is not enough to eject.
+-        // Allow LOADING only while under the miss threshold AND before the
+-        // settle deadline; otherwise it is a real miss.
+-        if (missStreak < 2 && !pastDeadline) {
+-          return { kind: "LOADING" };
+-        }
++        // 2026-12-24: a cancelled or missing session is an EXPECTED state, not
++        // a server failure. RLS hides a cancelled session (and a private one
++        // the viewer cannot open) from the caller-scoped read, so the server's
++        // settled answer is `{ session: null, error: "NOT_FOUND" }`. Holding
++        // that on the skeleton for a second miss (or until the settle deadline)
++        // let the deadline backstop turn a cancelled session into the
++        // "Temporary problem" card. A last-known-good snapshot is already
++        // honoured at step 2, so a genuine NOT_FOUND with no snapshot is a
++        // real miss: settle it now, with no retry card.
+         return { kind: "NOT_FOUND" };
+       case "QUERY_FAILED":
+       case "SERVICE_FAILED":
+diff --git a/src/lib/rsvp-audit-derive.ts b/src/lib/rsvp-audit-derive.ts
+new file mode 100644
+--- /dev/null
++++ b/src/lib/rsvp-audit-derive.ts
+@@ -0,0 +1,94 @@
++/**
++ * Derived RSVP trail entries for participants who joined or left without a
++ * matching `session_change_log` row (24 Dec 2026 E2E finding).
++ *
++ * The RSVP audit trail reads `session_change_log` rows where field = 'rsvp'.
++ * Only the RSVP check-in path (rsvp.functions.ts: setRsvp / setEnRoute) ever
++ * wrote those; `joinSession` and `leaveSession` never did. So a session where
++ * someone joined, took a position and left showed "No RSVP activity yet."
++ *
++ * `session_participants` always holds the row (status + joined_at), so the
++ * trail derives one entry per participation from it, for any participant
++ * whose rsvp events are not already in the change log. A real logged event
++ * wins: a participant with change-log rsvp rows gets no derived entry.
++ *
++ * Timestamp: `joined_at` is exact for the join. The table keeps no leave
++ * timestamp (there is no left_at), so a leave is shown at the row's joined_at
++ * rather than inventing a time; the summary says what happened.
++ *
++ * Pure and side-effect-free so it can be unit-tested without a database.
++ */
++
++export interface ParticipantTrailRow {
++  id: string;
++  user_id: string | null;
++  status: string | null;
++  joined_at: string | null;
++}
++
++export interface DerivedRsvpAuditEntry {
++  id: string;
++  actor_id: string;
++  field: "rsvp";
++  prev_value: string | null;
++  new_value: string | null;
++  summary: string;
++  created_at: string;
++}
++
++/**
++ * Build trail entries for participants with no logged rsvp event.
++ * `loggedRsvpActorIds` are the actor_ids that already have a field='rsvp'
++ * change-log row for this session.
++ */
++export function deriveParticipantAuditEntries(
++  participants: ParticipantTrailRow[],
++  loggedRsvpActorIds: Iterable<string>,
++): DerivedRsvpAuditEntry[] {
++  const logged = new Set(loggedRsvpActorIds);
++  const out: DerivedRsvpAuditEntry[] = [];
++  for (const p of participants) {
++    if (!p || !p.id || !p.user_id || !p.joined_at) continue;
++    if (logged.has(p.user_id)) continue;
++    const base = {
++      actor_id: p.user_id,
++      field: "rsvp" as const,
++      created_at: p.joined_at,
++    };
++    const status = String(p.status ?? "");
++    if (status === "left" || status === "kicked") {
++      out.push({
++        ...base,
++        id: `participant-join:${p.id}`,
++        prev_value: null,
++        new_value: "in",
++        summary: "Joined the session",
++      });
++      out.push({
++        ...base,
++        id: `participant-out:${p.id}`,
++        prev_value: "in",
++        new_value: "out",
++        summary: status === "kicked" ? "Removed from the session by the host" : "Left the session",
++      });
++    } else if (status === "waitlist") {
++      out.push({
++        ...base,
++        id: `participant-join:${p.id}`,
++        prev_value: null,
++        new_value: "pending",
++        summary: "Joined the waitlist",
++      });
++    } else if (status === "joined" || status === "attended") {
++      out.push({
++        ...base,
++        id: `participant-join:${p.id}`,
++        prev_value: null,
++        new_value: "in",
++        summary: "Joined the session",
++      });
++    }
++    // Any other status (no_show, removed, ...) is left out rather than guessed.
++  }
++  return out;
++}
+diff --git a/src/lib/session-attendance.functions.ts b/src/lib/session-attendance.functions.ts
+--- a/src/lib/session-attendance.functions.ts
++++ b/src/lib/session-attendance.functions.ts
+@@ -10,6 +10,7 @@
+ import { createServerFn } from "@tanstack/react-start";
+ import { z } from "zod";
+ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
++import { deriveParticipantAuditEntries } from "@/lib/rsvp-audit-derive";
+ 
+ // ── Host settings ──────────────────────────────────────────────────────────
+ 
+@@ -137,7 +138,40 @@
+       .limit(200);
+     if (error) throw new Error(error.message);
+ 
+-    const ids = Array.from(new Set((rows ?? []).map((r: any) => r.actor_id)));
++    // 24 Dec E2E: join/leave never wrote a session_change_log row, so a
++    // session where someone joined and left showed "No RSVP activity yet."
++    // Derive trail entries from session_participants for participants with no
++    // logged rsvp event. Read with the admin client after the host/organizer
++    // check above (an organizer is not the host and RLS would hide the roster).
++    let participantRows: any[] = [];
++    try {
++      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
++      const { data: parts } = await (supabaseAdmin as any)
++        .from("session_participants")
++        .select("id, user_id, status, joined_at")
++        .eq("session_id", data.session_id);
++      participantRows = parts ?? [];
++    } catch {
++      /* best-effort: the logged trail still renders without the derived entries */
++    }
++    const loggedRsvpActorIds = new Set(
++      ((rows ?? []) as any[]).filter((r) => r.field === "rsvp").map((r) => r.actor_id),
++    );
++    const derived = deriveParticipantAuditEntries(participantRows, loggedRsvpActorIds);
++    const merged = [
++      ...((rows ?? []) as any[]).map((r) => ({
++        id: r.id as string,
++        actor_id: r.actor_id as string,
++        field: r.field as string,
++        prev_value: (r.prev_value ?? null) as string | null,
++        new_value: (r.new_value ?? null) as string | null,
++        summary: (r.summary ?? "") as string,
++        created_at: r.created_at as string,
++      })),
++      ...derived,
++    ].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
++
++    const ids = Array.from(new Set(merged.map((r) => r.actor_id).filter(Boolean)));
+     let profMap = new Map<string, any>();
+     if (ids.length > 0) {
+       const { data: profs } = await supabaseAdmin
+@@ -147,7 +181,7 @@
+       profMap = new Map((profs ?? []).map((p: any) => [p.id, p]));
+     }
+ 
+-    return (rows ?? []).map((r: any) => {
++    return merged.slice(0, 200).map((r) => {
+       const p = profMap.get(r.actor_id);
+       return {
+         id: r.id,
+diff --git a/src/routes/sessions.$sessionId.tsx b/src/routes/sessions.$sessionId.tsx
+--- a/src/routes/sessions.$sessionId.tsx
++++ b/src/routes/sessions.$sessionId.tsx
+@@ -298,6 +298,35 @@
+   );
+ }
+ 
++/**
++ * Cancellation probe. Returns a boolean for a UUID, never row data: `true`
++ * only when the row exists and its status is `cancelled`, `null` when the
++ * read failed (inconclusive — never treat a failed probe as cancelled).
++ *
++ * A cancelled session is hidden from non-hosts by RLS (can_view_session is
++ * false once status = 'cancelled' for anyone but the host and active
++ * participants), so the caller-scoped detail read answers NOT_FOUND and the
++ * page could not tell an expected cancellation from a broken load. This
++ * answers that one question up front, so the page renders the "session isn't
++ * here" state directly instead of a temporary-problem card (24 Dec E2E).
++ */
++const sessionIsCancelled = createServerFn({ method: "GET" })
++  .inputValidator((d: unknown) => z.object({ id: z.string().regex(UUID_RE) }).strict().parse(d))
++  .handler(async ({ data }): Promise<boolean | null> => {
++    try {
++      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
++      const { data: row, error } = await supabaseAdmin
++        .from("sessions")
++        .select("status")
++        .eq("id", data.id)
++        .maybeSingle();
++      if (error) return null;
++      return row?.status === "cancelled";
++    } catch {
++      return null;
++    }
++  });
++
+ /** What the loader resolves for a public session: the public preview or null. */
+ type LoaderPreview =
+   | {
+@@ -348,7 +377,7 @@
+     // D-340: an id with no session row answers HTTP 404. Only a definitive
+     // miss 404s; a slow or failed probe (null) keeps the shell so a degraded
+     // database never 404s a live session.
+-    const [exists, isPublic] = await Promise.all([
++    const [exists, isPublic, cancelled] = await Promise.all([
+       withDeadline(
+         sessionIdExists({ data: { id: params.sessionId } }).catch(() => null),
+         SSR_LOADER_DEADLINE_MS,
+@@ -360,6 +389,12 @@
+         SSR_LOADER_DEADLINE_MS,
+         null,
+         "sessions.$sessionId public",
++      ),
++      withDeadline(
++        sessionIsCancelled({ data: { id: params.sessionId } }).catch(() => null),
++        SSR_LOADER_DEADLINE_MS,
++        null,
++        "sessions.$sessionId cancelled",
+       ),
+     ]);
+     if (shouldReturnSessionNotFound(exists, deps.hasPendingInvite)) throw notFound();
+@@ -374,7 +409,7 @@
+           "sessions.$sessionId preview",
+         )
+       : null;
+-    return { noindex: isPublic !== true, preview };
++    return { noindex: isPublic !== true, preview, cancelled: cancelled === true };
+   },
+   head: ({ params, loaderData }) => {
+     // Self-referencing canonical (D-339): the private session detail had none,
+@@ -442,8 +477,14 @@
+   // 2026-12-17: the public preview the loader resolved for a public session, so
+   // the server-rendered HTML carries the card instead of only chrome.
+   const loaderPreview = (Route.useLoaderData() as
+-    | { preview?: LoaderPreview | null }
++    | { preview?: LoaderPreview | null; cancelled?: boolean }
+     | undefined)?.preview ?? null;
++  // 24 Dec: the loader's cancellation probe. A cancelled session is an
++  // expected state that RLS hides from non-hosts, so the detail read answers
++  // NOT_FOUND (or can fail transiently); the page must show the "session isn't
++  // here" card for it, never the temporary-problem card.
++  const loaderCancelled =
++    (Route.useLoaderData() as { cancelled?: boolean } | undefined)?.cancelled === true;
+   // Spec 015 T062 — localised copy for the join_session refusal codes.
+   const { t, locale } = useI18n();
+   const signInRedirect = sessionSignInRedirect({ sessionId, invite: invite ?? null });
+@@ -1157,6 +1198,17 @@
+     // players on slow restores.
+     if (shouldShowAuthWall({ authConfirmed: authConfirmed ?? false, authUser })) {
+       return <SessionDetailRecovery kind="AUTH_REQUIRED" signInRedirect={signInRedirect} />;
++    }
++    // 24 Dec: the loader already knows this session is cancelled. That is an
++    // expected state (RLS hides the row from non-hosts, so the detail read
++    // answers NOT_FOUND, or can fail transiently for anyone who can't open
++    // it). Once the detail read is no longer pending, show the "session isn't
++    // here" card directly — never the temporary-problem card with TRY AGAIN.
++    // The host of a cancelled session still gets the real page as soon as the
++    // detail read resolves with the row (handled above), and a skeleton while
++    // it is still loading.
++    if (loaderCancelled && detailState.kind !== "LOADING") {
++      return <SessionDetailRecovery kind="NOT_FOUND" />;
+     }
+     switch (detailState.kind) {
+       case "LOADING":
+@@ -1698,6 +1750,10 @@
+   const showSeriesChoices = !!seriesInfo?.inSeries && (seriesInfo?.otherCount ?? 0) > 0;
+ 
+   async function openCancelConfirm() {
++    // A cancelled session cannot be cancelled again — the server refuses it
++    // ("This session has been cancelled and can't be edited."). Never open the
++    // confirm dialog (and its cancel-series choice) for one. 24 Dec E2E.
++    if (s?.status === "cancelled") return;
+     setSeriesInfo(null);
+     setCancelConfirmOpen(true);
+     try {
+@@ -2947,7 +3003,7 @@
+           </AlertDialogFooter>
+         </AlertDialogContent>
+       </AlertDialog>
+-      <AlertDialog open={cancelConfirmOpen} onOpenChange={setCancelConfirmOpen}>
++      <AlertDialog open={cancelConfirmOpen && s.status !== "cancelled"} onOpenChange={setCancelConfirmOpen}>
+         <AlertDialogContent>
+           <AlertDialogHeader>
+             <AlertDialogTitle>{t("sd.cancel.title", { title: s.title })}</AlertDialogTitle>
+@@ -2968,14 +3024,14 @@
+             {showSeriesChoices ? (
+               <>
+                 <AlertDialogAction
+-                  disabled={acting}
++                  disabled={acting || s.status === "cancelled"}
+                   onClick={() => void doCancel()}
+                   className="bg-white/10 text-foreground hover:bg-white/20"
+                 >
+                   {t("sd.cancel.onlyOne")}
+                 </AlertDialogAction>
+                 <AlertDialogAction
+-                  disabled={acting}
++                  disabled={acting || s.status === "cancelled"}
+                   onClick={() => void doCancelSeries()}
+                   className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                 >
+@@ -2984,7 +3040,7 @@
+               </>
+             ) : (
+               <AlertDialogAction
+-                disabled={acting}
++                disabled={acting || s.status === "cancelled"}
+                 onClick={() => void doCancel()}
+                 className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+               >
+diff --git a/src/components/sessions/ManageSessionSheet.tsx b/src/components/sessions/ManageSessionSheet.tsx
+--- a/src/components/sessions/ManageSessionSheet.tsx
++++ b/src/components/sessions/ManageSessionSheet.tsx
+@@ -150,6 +150,12 @@
+   useEffect(() => {
+     if (open && focusView) setView(focusView);
+   }, [open, focusView]);
++
++  // A session cancelled (here or on another device) while the cancel view is
++  // open must leave that view: there is nothing to cancel. 24 Dec E2E.
++  useEffect(() => {
++    if (open && view === "cancel" && session.status === "cancelled") setView("menu");
++  }, [open, view, session.status]);
+ 
+   // Persist the last opened sub-view across open/close while the sheet
+   // stays mounted. Reopening the sheet restores the same context (e.g.
+@@ -249,7 +255,7 @@
+         {/* Player note now lives inside UnifiedEditorView → Communication section. */}
+ 
+         {view === "history" && <HistoryView session={session} onBack={() => setView("menu")} />}
+-        {view === "cancel" && (
++        {view === "cancel" && session.status !== "cancelled" && (
+           <CancelView session={session} onDone={onClose} onBack={() => setView("menu")} />
+         )}
+       </div>
+@@ -461,6 +467,11 @@
+     },
+   });
+ 
++  // A cancelled session has nothing left to cancel: offering the control and
++  // letting the submit fail with a generic "Please try again" was a 24 Dec
++  // E2E finding. Hide it (the server would refuse it anyway).
++  const alreadyCancelled = session.status === "cancelled";
++
+   const items: Array<{
+     icon: any;
+     label: string;
+@@ -555,13 +566,17 @@
+       hint: t("manage.sheet.menu.historyHint"),
+       onClick: () => setView("history"),
+     },
+-    {
+-      icon: Trash2,
+-      label: t("manage.sheet.menu.cancel"),
+-      hint: t("manage.sheet.menu.cancelHint"),
+-      onClick: () => setView("cancel"),
+-      tone: "danger",
+-    },
++    ...(alreadyCancelled
++      ? []
++      : [
++          {
++            icon: Trash2,
++            label: t("manage.sheet.menu.cancel"),
++            hint: t("manage.sheet.menu.cancelHint"),
++            onClick: () => setView("cancel"),
++            tone: "danger" as const,
++          },
++        ]),
+     ...(deletable
+       ? [
+           {
+@@ -1838,7 +1853,7 @@
+       // host to "try again" asks for the one action that can never succeed, so
+       // when that is the refusal, show the server's own sentence instead.
+       const message = String((e as any)?.message ?? "");
+-      if (message.includes("already ended")) {
++      if (message.includes("already ended") || message.includes("already been cancelled")) {
+         toast.error(t("manage.cancel.toastFail"), { description: message });
+         return;
+       }
+diff --git a/src/test/session-detail-state.test.ts b/src/test/session-detail-state.test.ts
+--- a/src/test/session-detail-state.test.ts
++++ b/src/test/session-detail-state.test.ts
+@@ -53,7 +53,11 @@
+ });
+ 
+ describe("classifySessionDetail — the closed error set from T080", () => {
+-  it("NOT_FOUND at missStreak 1 pre-deadline stays LOADING", () => {
++  it("NOT_FOUND at missStreak 1 pre-deadline settles to NOT_FOUND at once (24 Dec)", () => {
++    // A cancelled or missing session is an expected state, not a server failure:
++    // the detail read answers NOT_FOUND and the page shows "This session isn't
++    // here" straight away — no skeleton wait that the deadline could turn into
++    // the temporary-problem card.
+     const s = classifySessionDetail(
+       baseInput({
+         isLoading: false,
+@@ -62,7 +66,19 @@
+         msSinceMount: PRE,
+       }),
+     );
+-    expect(s.kind).toBe("LOADING");
++    expect(s.kind).toBe("NOT_FOUND");
++  });
++
++  it("NOT_FOUND with no miss yet still settles immediately", () => {
++    const s = classifySessionDetail(
++      baseInput({
++        isLoading: true,
++        payload: { session: null, error: "NOT_FOUND" },
++        missStreak: 0,
++        msSinceMount: PRE,
++      }),
++    );
++    expect(s.kind).toBe("NOT_FOUND");
+   });
+ 
+   it("NOT_FOUND at missStreak 2 becomes NOT_FOUND", () => {
+diff --git a/src/test/029-session-error-recovery.test.tsx b/src/test/029-session-error-recovery.test.tsx
+--- a/src/test/029-session-error-recovery.test.tsx
++++ b/src/test/029-session-error-recovery.test.tsx
+@@ -65,9 +65,12 @@
+     expect(shouldShowAuthWall({ authConfirmed: false, authUser: null })).toBe(false);
+   });
+ 
+-  it("keeps a transient null on the skeleton but never past the settle deadline", () => {
++  it("settles a genuine NOT_FOUND at once but never settles LOADING past the deadline", () => {
++    // 24 Dec: the server's settled NOT_FOUND answer is an expected state (a
++    // cancelled session is hidden from non-hosts by RLS), so it goes straight
++    // to the "session isn't here" card instead of holding a skeleton.
+     expect(classify({ payload: { session: null, error: "NOT_FOUND" }, missStreak: 1 })).toEqual({
+-      kind: "LOADING",
++      kind: "NOT_FOUND",
+     });
+ 
+     // Negative control: the indefinite skeleton is unreachable by construction.
+diff --git a/src/test/2026-12-24-cancelled-session-and-rsvp-trail.test.tsx b/src/test/2026-12-24-cancelled-session-and-rsvp-trail.test.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/test/2026-12-24-cancelled-session-and-rsvp-trail.test.tsx
+@@ -0,0 +1,291 @@
++/** @vitest-environment happy-dom */
++/**
++ * Regressions from the 24 Dec 2026 multi-account E2E:
++ *
++ *  1. Opening a cancelled session as a signed-in non-host showed the
++ *     "Temporary problem" card with TRY AGAIN before the "This session isn't
++ *     here" card. RLS hides a cancelled row from non-hosts, so the detail read
++ *     answers NOT_FOUND — an expected state, not a failure.
++ *  2. Manage session still offered "Cancel session" on an already-cancelled
++ *     session and the submit failed with "Please try again."
++ *  3. The RSVP audit trail said "No RSVP activity yet." for a session where a
++ *     player joined and left: join/leave never wrote a session_change_log row,
++ *     so the trail is now derived from session_participants.
++ */
++import React from "react";
++import { readFileSync } from "node:fs";
++import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
++import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
++import { cleanup, screen } from "@testing-library/react";
++import { ManageSessionSheet } from "@/components/sessions/ManageSessionSheet";
++import type { SessionLite } from "@/components/sessions/manage-session-types";
++import { classifySessionDetail, type ClassifySessionDetailInput } from "@/lib/session-detail-state";
++import { deriveParticipantAuditEntries } from "@/lib/rsvp-audit-derive";
++import { renderInLocale } from "./support/locale-provider";
++
++const mocks = vi.hoisted(() => ({
++  updateSessionFields: vi.fn(),
++  updateSessionSportSettings: vi.fn(),
++  getSessionEditableExtras: vi.fn(),
++  getSessionLineup: vi.fn(),
++  getSessionPrivateLinks: vi.fn(),
++  saveSessionLineupSettings: vi.fn(),
++  setSessionWhatsappLink: vi.fn(),
++  getSessionDeleteEligibility: vi.fn(),
++  cancelSessionWithBroadcast: vi.fn(),
++  noopServerFn: vi.fn(),
++}));
++
++vi.mock("@tanstack/react-start", () => ({
++  useServerFn: (fn: unknown) => fn,
++  createServerFn: () => {
++    const chain = {
++      middleware: () => chain,
++      inputValidator: () => chain,
++      handler: (fn: unknown) => fn,
++    };
++    return chain;
++  },
++  createMiddleware: () => ({ server: (fn: unknown) => fn }),
++}));
++vi.mock("sonner", () => ({
++  toast: {
++    dismiss: vi.fn(),
++    error: vi.fn(),
++    loading: vi.fn(),
++    message: vi.fn(),
++    success: vi.fn(),
++  },
++}));
++vi.mock("@/components/ui/ilwir", () => ({
++  PremiumSheet: ({ children, open }: { children: React.ReactNode; open: boolean }) =>
++    open ? (
++      <div role="dialog" aria-label="Manage session">
++        {children}
++      </div>
++    ) : null,
++  PremiumButton: ({
++    children,
++    variant: _variant,
++    size: _size,
++    loading: _loading,
++    ...props
++  }: any) => <button {...props}>{children}</button>,
++}));
++vi.mock("@/components/sessions/SportSettingsPanel", () => ({ SportSettingsPanel: () => null }));
++vi.mock("@/components/sessions/SessionVenueField", () => ({ SessionVenueField: () => null }));
++vi.mock("@/components/sessions/SessionLinkEditor", () => ({ SessionLinkEditor: () => null }));
++vi.mock("@/lib/venue-display", () => ({
++  resolveVenueCity: () => ({ city: null, source: null }),
++}));
++vi.mock("@/lib/session-manage.functions", () => ({
++  updateSessionFields: mocks.updateSessionFields,
++  cancelSessionWithBroadcast: mocks.cancelSessionWithBroadcast,
++  toggleSessionJoinLock: mocks.noopServerFn,
++  getSessionChangeHistory: mocks.noopServerFn,
++  sendSessionPlayerUpdate: mocks.noopServerFn,
++  updateSessionAccess: mocks.noopServerFn,
++  getSessionEditableExtras: mocks.getSessionEditableExtras,
++  getHostPostableClubs: mocks.noopServerFn,
++  updateSessionPaymentQr: mocks.noopServerFn,
++  updateSessionClub: mocks.noopServerFn,
++  getSessionDeleteEligibility: mocks.getSessionDeleteEligibility,
++  deleteSessionForever: mocks.noopServerFn,
++}));
++vi.mock("@/lib/sessions.functions", () => ({
++  updateSessionPrivacy: mocks.noopServerFn,
++  updateSessionSportSettings: mocks.updateSessionSportSettings,
++}));
++vi.mock("@/lib/lineup/lineup.functions", () => ({
++  getSessionLineup: mocks.getSessionLineup,
++  getSessionPrivateLinks: mocks.getSessionPrivateLinks,
++  saveSessionLineupSettings: mocks.saveSessionLineupSettings,
++  setSessionWhatsappLink: mocks.setSessionWhatsappLink,
++}));
++vi.mock("@/hooks/use-user-id", () => ({
++  useAuthReady: () => ({ user: null, isReady: false }),
++}));
++vi.mock("@/lib/current-user", () => ({
++  currentUserId: vi.fn(async () => null),
++  currentSession: vi.fn(async () => null),
++}));
++vi.mock("@/integrations/supabase/client", () => ({
++  supabase: { auth: { refreshSession: vi.fn() } },
++}));
++vi.mock("@/lib/debug/manage-session-log", () => ({
++  logManageSession: vi.fn(),
++  installManageSessionHydrationProbe: vi.fn(),
++}));
++
++function sessionWith(over: Partial<SessionLite> = {}): SessionLite {
++  return {
++    id: "session-cancelled-24dec",
++    title: "Pally multi-account test",
++    description: null,
++    start_at: "2026-12-25T12:00:00.000Z",
++    end_at: null,
++    venue_name: null,
++    venue_address: null,
++    venue_type: "outdoor",
++    capacity: 20,
++    fee_cents: 0,
++    currency: "MYR",
++    min_skill: null,
++    status: "scheduled",
++    sport_name: "Futsal",
++    ...over,
++  };
++}
++
++function renderSheet(session: SessionLite, focusView?: "cancel") {
++  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
++  renderInLocale(
++    <QueryClientProvider client={queryClient}>
++      <ManageSessionSheet open onClose={vi.fn()} session={session} focusView={focusView} />
++    </QueryClientProvider>,
++    "en",
++  );
++}
++
++beforeEach(() => {
++  for (const mock of Object.values(mocks)) mock.mockReset();
++  mocks.getSessionEditableExtras.mockResolvedValue({
++    game_template: null,
++    play_format: "5v5",
++    min_games_per_team: null,
++    include_host: true,
++    sport_settings: {},
++  });
++  mocks.getSessionLineup.mockResolvedValue({ lineup: { enabled: false } });
++  mocks.getSessionPrivateLinks.mockResolvedValue({ ok: true, whatsappUrl: null });
++  mocks.getSessionDeleteEligibility.mockResolvedValue({ deletable: false });
++  mocks.noopServerFn.mockResolvedValue({ entries: [] });
++  mocks.cancelSessionWithBroadcast.mockResolvedValue({ ok: true });
++});
++
++afterEach(cleanup);
++
++describe("1. cancelled session is an expected state, not a server error", () => {
++  const base: ClassifySessionDetailInput = {
++    isLoading: false,
++    isError: false,
++    error: null,
++    payload: undefined,
++    hasLastGood: false,
++    missStreak: 0,
++    online: true,
++    msSinceMount: 500,
++  };
++
++  it("a NOT_FOUND (cancelled/missing) answer settles to NOT_FOUND at once, never the retry card", () => {
++    for (const missStreak of [0, 1, 2, 5]) {
++      for (const isLoading of [true, false]) {
++        for (const msSinceMount of [500, 11_000]) {
++          const s = classifySessionDetail({
++            ...base,
++            isLoading,
++            missStreak,
++            msSinceMount,
++            payload: { session: null, error: "NOT_FOUND" },
++          });
++          expect(s.kind).toBe("NOT_FOUND");
++        }
++      }
++    }
++  });
++
++  it("real failures still surface as retryable", () => {
++    expect(
++      classifySessionDetail({ ...base, payload: { session: null, error: "QUERY_FAILED" } }).kind,
++    ).toBe("RETRYABLE_ERROR");
++    expect(
++      classifySessionDetail({ ...base, isError: true, error: new Error("boom") }).kind,
++    ).toBe("RETRYABLE_ERROR");
++  });
++
++  it("the route checks the loader's cancellation probe before any recovery error card", () => {
++    const route = readFileSync("src/routes/sessions.$sessionId.tsx", "utf8");
++    expect(route).toContain("const sessionIsCancelled = createServerFn");
++    expect(route).toContain("cancelled: cancelled === true");
++    expect(route).toContain("const loaderCancelled =");
++    const gate = route.indexOf('if (loaderCancelled && detailState.kind !== "LOADING")');
++    const errorCard = route.indexOf('return (\n          <SessionDetailRecovery\n            kind="RETRYABLE_ERROR"');
++    expect(gate).toBeGreaterThan(-1);
++    expect(gate).toBeLessThan(errorCard);
++  });
++});
++
++describe("2. Manage session on a cancelled session", () => {
++  it("does not offer Cancel session on an already-cancelled session", async () => {
++    renderSheet(sessionWith({ status: "cancelled" }));
++    await screen.findByText("Edit session");
++    expect(screen.queryByText("Cancel session")).toBeNull();
++  });
++
++  it("still offers Cancel session on a live session", async () => {
++    renderSheet(sessionWith({ status: "scheduled" }));
++    await screen.findByText("Edit session");
++    expect(screen.getByText("Cancel session")).toBeTruthy();
++  });
++
++  it("never opens the cancel form for a cancelled session, even when asked to focus it", async () => {
++    renderSheet(sessionWith({ status: "cancelled" }), "cancel");
++    await screen.findByText("Edit session");
++    expect(screen.queryByRole("checkbox")).toBeNull();
++    expect(screen.queryByText("Cancel session")).toBeNull();
++  });
++});
++
++describe("3. RSVP audit trail derives join/leave from session_participants", () => {
++  it("shows join and leave for the 24 Dec session where a player joined then left", () => {
++    const entries = deriveParticipantAuditEntries(
++      [
++        {
++          id: "p-host",
++          user_id: "87e100d4-84a1-41eb-baf4-900290ab64dc",
++          status: "joined",
++          joined_at: "2026-12-23T18:21:38.9992+00:00",
++        },
++        {
++          id: "p-left",
++          user_id: "7f1b449a-5ec1-44c4-9463-166688d84e8a",
++          status: "left",
++          joined_at: "2026-12-23T18:25:00.737257+00:00",
++        },
++      ],
++      [],
++    );
++    expect(entries).toHaveLength(3);
++    const joined = entries.filter((e) => e.new_value === "in");
++    expect(joined).toHaveLength(2);
++    const left = entries.find((e) => e.new_value === "out");
++    expect(left).toBeTruthy();
++    expect(left!.actor_id).toBe("7f1b449a-5ec1-44c4-9463-166688d84e8a");
++    expect(left!.prev_value).toBe("in");
++    expect(left!.summary).toBe("Left the session");
++    // All entries are renderable by the trail (field must be "rsvp")
++    for (const e of entries) expect(e.field).toBe("rsvp");
++  });
++
++  it("a participant with a logged rsvp event gets no derived duplicate", () => {
++    const entries = deriveParticipantAuditEntries(
++      [
++        { id: "p1", user_id: "u1", status: "joined", joined_at: "2026-12-23T18:21:00+00:00" },
++        { id: "p2", user_id: "u2", status: "joined", joined_at: "2026-12-23T18:22:00+00:00" },
++      ],
++      ["u1"],
++    );
++    expect(entries.map((e) => e.actor_id)).toEqual(["u2"]);
++  });
++
++  it("skips rows with no joined_at and leaves unknown statuses out", () => {
++    const entries = deriveParticipantAuditEntries(
++      [
++        { id: "p1", user_id: "u1", status: "joined", joined_at: null },
++        { id: "p2", user_id: "u2", status: "no_show", joined_at: "2026-12-23T18:22:00+00:00" },
++      ],
++      [],
++    );
++    expect(entries).toEqual([]);
++  });
++});
