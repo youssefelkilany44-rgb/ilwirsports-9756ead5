@@ -16,37 +16,17 @@ jobs:
           ref: fix/cancelled-session-ui
           fetch-depth: 0
 
-      - name: Apply the prepared patch
+      - name: Apply the prepared patch and verify the bytes
         run: |
           set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git apply --index --whitespace=nowarn .github/apply-patch/rsvp-cancelled-fix.patch
-
-      - name: Verify the resulting files are byte-exact
-        run: |
-          set -euo pipefail
-          check() {
-            actual=$(git hash-object "$1")
-            if [ "$actual" != "$2" ]; then
-              echo "HASH MISMATCH $1: $actual != $2"
-              exit 1
-            fi
-            echo "ok $1"
-          }
-          check "src/lib/session-detail-state.ts" "48ab39b7c26e7efca422849c21baa9dee2b8e577"
-          check "src/lib/rsvp-audit-derive.ts" "f2306fdaf8ae853e0daf52baa435c6eced0a5989"
-          check "src/lib/session-attendance.functions.ts" "42e3d75ac6d306432523cd364dbe2271bb73fed4"
-          check "src/routes/sessions.$sessionId.tsx" "fb548b594a2fe90287ef9705a43e8acefaa91cd6"
-          check "src/components/sessions/ManageSessionSheet.tsx" "27416e33f6251892933c0ddf3ed297e686fd276f"
-          check "src/test/session-detail-state.test.ts" "5e24b01a017e74186e986c8b99119d72684c6652"
-          check "src/test/029-session-error-recovery.test.tsx" "b231d07308ee49552a72f5b6bfdd13a59a8ae8a4"
-          check "src/test/2026-12-24-cancelled-session-and-rsvp-trail.test.tsx" "f68b5298cd8fbf40b1891bdd592c34e35fa9729e"
-          echo "all 8 files match the prepared bytes"
+          python3 .github/apply-patch/apply.py
 
       - name: Commit and push
         run: |
           set -euo pipefail
-          git rm -q .github/apply-patch/rsvp-cancelled-fix.patch .github/workflows/apply-rsvp-cancelled-fix.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -q .github/apply-patch/rsvp-cancelled-fix.patch .github/apply-patch/apply.py .github/workflows/apply-rsvp-cancelled-fix.yml
+          git add src
           git commit -m "fix(sessions): cancelled session renders the not-here state, hide cancel on cancelled sessions, derive RSVP trail from participants"
           git push origin HEAD:fix/cancelled-session-ui
