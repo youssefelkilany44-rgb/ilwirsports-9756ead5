@@ -21,6 +21,8 @@ export type GuestBagLine = {
   priceCents?: number | null;
   currency?: string | null;
   imageUrl?: string | null;
+  /** Nonce of the kit personalization draft in sessionStorage (configured products). */
+  draftId?: string | null;
   addedAt: string;
 };
 
@@ -64,6 +66,7 @@ export function readGuestBag(): GuestBagLine | null {
       priceCents: typeof parsed.priceCents === "number" ? parsed.priceCents : null,
       currency: parsed.currency ?? null,
       imageUrl: parsed.imageUrl ?? null,
+      draftId: typeof parsed.draftId === "string" && parsed.draftId ? parsed.draftId : null,
       addedAt: typeof parsed.addedAt === "string" ? parsed.addedAt : new Date().toISOString(),
     };
   } catch {
@@ -98,5 +101,8 @@ export function clearGuestBag(): void {
 export function guestCheckoutHref(line: GuestBagLine): string {
   const params = new URLSearchParams({ variant: line.variantId, qty: String(line.qty || 1) });
   if (line.slug) params.set("slug", line.slug);
+  // A configured kit only prices in checkout when the draft nonce travels with
+  // the link; without it checkout refuses the line as unconfigured.
+  if (line.draftId) params.set("draft", line.draftId);
   return `/checkout/guest?${params.toString()}`;
 }
