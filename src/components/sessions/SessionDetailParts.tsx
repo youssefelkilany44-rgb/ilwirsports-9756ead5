@@ -505,6 +505,15 @@ export function ParticipantsSection({
   // shape while the buckets assumed another. One array, one count, and a single
   // record of what actually arrived so the next occurrence names its own cause.
   const rows: any[] = Array.isArray(participants) ? participants : [];
+  // A departed row is not a participant. `left` and `kicked` stay in the payload
+  // because the page reads the viewer own row for the left/removed banners;
+  // only rows still in the game belong in the roster heading and list.
+  const visibleRows = rows.filter(
+    (row) =>
+      row.status === "joined" ||
+      row.status === "attended" ||
+      row.status === "waitlist",
+  );
   useEffect(() => {
     console.info("[participants] rows", rows.length, "statuses", Array.from(new Set(rows.map((r) => r?.status ?? "unknown"))));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -550,7 +559,7 @@ export function ParticipantsSection({
   return (
     <>
       <h3 className="mb-3 text-[10px] font-bold uppercase tracking-[0.3em] text-mist">
-        {t("sd.participants", { n: rows.length })}
+        {t("sd.participants", { n: visibleRows.length })}
       </h3>
       {isHost && (
         <div
@@ -573,7 +582,7 @@ export function ParticipantsSection({
         </div>
       )}
       <div className="flex flex-wrap gap-2">
-        {rows.map((p) => {
+        {visibleRows.map((p) => {
           const isSelf = p.user_id === meId;
           const ctx = !isSelf ? mutualMap?.[p.user_id] : undefined;
           const rel = isHost ? reliabilityMap?.get(p.user_id) : undefined;
