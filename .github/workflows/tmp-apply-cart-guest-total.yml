@@ -39,7 +39,7 @@ jobs:
             fs.writeFileSync(e.file, s.slice(0, i) + e.new + s.slice(i + e.old.length));
             console.log("patched", e.file);
           }
-PATCHEOF
+          PATCHEOF
           node /tmp/patch.mjs
       - name: Commit and push
         run: |
