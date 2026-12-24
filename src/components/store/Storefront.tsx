@@ -45,7 +45,7 @@ import { useFeatureFlag } from "@/lib/feature-flags";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { useAddToCartFlow } from "./useAddToCartFlow";
 import { ActiveOrderNudge } from "./ActiveOrderNudge";
-import { sortStorefrontDisplayItems, type StorefrontSort } from "./storefront-discovery";
+import { sortStorefrontDisplayItems, storefrontDropItems, type StorefrontSort } from "./storefront-discovery";
 
 export interface StorefrontProps {
   source: StorefrontSource;
@@ -329,7 +329,13 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
   const heroProduct =
     heroCandidates.find((p) => p.slug === "ilwir-obsidian-energy") ?? heroCandidates[0];
 
-  const dropProducts = physical.slice(0, 6);
+  // The fallback hero features one product in a full banner; repeating that
+  // same product as the first tile directly below read as a duplicate card in
+  // the 24 Dec mobile QA (7 tiles for 6 products). Keep the rail distinct from
+  // the hero; an authored hero picks its own product, so only the fallback
+  // hero product is skipped.
+  const fallbackHeroId = !hasAuthoredHero && heroProduct ? heroProduct.id : null;
+  const dropProducts = storefrontDropItems(physical, fallbackHeroId);
   const cartHref = source === "live" ? "/cart" : "/admin/store/preview/cart";
 
   return (
@@ -580,7 +586,7 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
             ))}
           </div>
         )
-      ) : (
+      ) : dropProducts.length === 0 ? null : (
         <div className="mt-3 grid grid-cols-1 min-[360px]:grid-cols-2 gap-3 px-5">
           {dropProducts.map((p, i) => (
             <Reveal key={p.id} reduced={reduced} delay={i * 0.04}>
@@ -1200,6 +1206,12 @@ export function StorefrontProductCard({
       imageUrl: img || null,
       placement: "grid",
       productId: p.id,
+      // The grid quick-add used to pass no price/title, so a guest saved bag
+      // line showed RM 0.00 and a blank name until checkout re-read the
+      // variant. Send the same snapshot the PDP sends.
+      itemName: p.title,
+      price: (variant.price_cents ?? p.price_cents ?? 0) / 100,
+      currency: p.currency ?? "MYR",
     });
   };
 
