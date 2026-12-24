@@ -361,7 +361,3 @@ Disallow: /sport-hub-qa-history.json
 Disallow: /sport-hub-qa-report.json
 
 Sitemap: https://ilwirsports.app/sitemap.xml
-Disallow: /seo-findings.json
-Disallow: /seo-audit-history.json
-Disallow: /sport-hub-qa-history.json
-Disallow: /sport-hub-qa-report.json
