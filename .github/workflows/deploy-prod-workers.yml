@@ -204,22 +204,30 @@ jobs:
           $prodUrl = "https://ilwirsports.app/product/ilwir-obsidian-energy"
           $hashes = @()
           $hit = $false
+          $reads = 0
           for ($i = 1; $i -le 8; $i++) {
             $resp = $null
             try { $resp = Invoke-WebRequest -Uri $prodUrl -TimeoutSec 30 -UseBasicParsing } catch { }
             if ($resp) {
-              $bytes = [System.Text.Encoding]::UTF8.GetBytes($resp.Content)
-              $sha = [System.BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash($bytes)).Replace("-", "")
-              $hashes += $sha
-              if ($resp.Headers["x-ilwir-html-cache"] -eq "HIT") { $hit = $true }
+              $reads++
+              # Only cache-served (HIT) bodies are compared. A MISS renders fresh and can
+              # legitimately differ (request-scoped markup), so mixing a MISS with a HIT made
+              # this check flaky and rolled back a good deploy on 24 Dec 2026.
+              if ($resp.Headers["x-ilwir-html-cache"] -eq "HIT") {
+                $hit = $true
+                $bytes = [System.Text.Encoding]::UTF8.GetBytes($resp.Content)
+                $sha = [System.BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash($bytes)).Replace("-", "")
+                $hashes += $sha
+              }
             }
-            if ($hit -and $hashes.Count -ge 2) { break }
+            if ($hashes.Count -ge 2) { break }
             Start-Sleep -Seconds 5
           }
           $distinct = @($hashes | Select-Object -Unique).Count
-          Write-Host "product cache: hit=$hit reads=$($hashes.Count) distinct_bodies=$distinct"
+          Write-Host "product cache: hit=$hit reads=$reads hit_bodies=$($hashes.Count) distinct_bodies=$distinct"
           if (-not $hit) { $storeFail += "product page never reported a cache HIT" }
-          if ($distinct -gt 1) { $storeFail += "product page body changed between reads ($distinct distinct)" }
+          if ($hashes.Count -lt 2) { $storeFail += "fewer than 2 cache HIT reads ($($hashes.Count))" }
+          if ($distinct -gt 1) { $storeFail += "product page body changed between cache HIT reads ($distinct distinct)" }
           if ($storeFail.Count -gt 0) {
             Write-Host "::error title=STORE ASSERTIONS FAILED::$($storeFail -join '; ')"
             Write-Host "Rolling back to the previous Worker version."
