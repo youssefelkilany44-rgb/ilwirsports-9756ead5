@@ -15,6 +15,7 @@
  *   1. a thrown/rejected query after `retry: 2` (rawData undefined, stable404 false)
  *   2. any non-NOT_FOUND payload code (notably QUERY_FAILED)
  *   3. NOT_FOUND with missStreak === 1 and nothing scheduled to refetch
+ *      (since 2026-12-24: NOT_FOUND settles at once — see the case below)
  *
  * This module makes the indefinite skeleton unreachable BY CONSTRUCTION: once
  * `msSinceMount` exceeds {@link SESSION_DETAIL_SETTLE_DEADLINE_MS} with no
@@ -168,12 +169,15 @@ export function classifySessionDetail(input: ClassifySessionDetailInput): Sessio
   if (payload && payload.session == null && typeof payload.error === "string") {
     switch (payload.error as GetSessionDetailErrorCode | string) {
       case "NOT_FOUND":
-        // A single transient null right after a mutation is not enough to eject.
-        // Allow LOADING only while under the miss threshold AND before the
-        // settle deadline; otherwise it is a real miss.
-        if (missStreak < 2 && !pastDeadline) {
-          return { kind: "LOADING" };
-        }
+        // 2026-12-24: a cancelled or missing session is an EXPECTED state, not
+        // a server failure. RLS hides a cancelled session (and a private one
+        // the viewer cannot open) from the caller-scoped read, so the server's
+        // settled answer is `{ session: null, error: "NOT_FOUND" }`. Holding
+        // that on the skeleton for a second miss (or until the settle deadline)
+        // let the deadline backstop turn a cancelled session into the
+        // "Temporary problem" card. A last-known-good snapshot is already
+        // honoured at step 2, so a genuine NOT_FOUND with no snapshot is a
+        // real miss: settle it now, with no retry card.
         return { kind: "NOT_FOUND" };
       case "QUERY_FAILED":
       case "SERVICE_FAILED":

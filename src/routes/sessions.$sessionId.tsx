@@ -298,6 +298,35 @@ function SessionDetailNotFound() {
   );
 }
 
+/**
+ * Cancellation probe. Returns a boolean for a UUID, never row data: `true`
+ * only when the row exists and its status is `cancelled`, `null` when the
+ * read failed (inconclusive — never treat a failed probe as cancelled).
+ *
+ * A cancelled session is hidden from non-hosts by RLS (can_view_session is
+ * false once status = 'cancelled' for anyone but the host and active
+ * participants), so the caller-scoped detail read answers NOT_FOUND and the
+ * page could not tell an expected cancellation from a broken load. This
+ * answers that one question up front, so the page renders the "session isn't
+ * here" state directly instead of a temporary-problem card (24 Dec E2E).
+ */
+const sessionIsCancelled = createServerFn({ method: "GET" })
+  .inputValidator((d: unknown) => z.object({ id: z.string().regex(UUID_RE) }).strict().parse(d))
+  .handler(async ({ data }): Promise<boolean | null> => {
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: row, error } = await supabaseAdmin
+        .from("sessions")
+        .select("status")
+        .eq("id", data.id)
+        .maybeSingle();
+      if (error) return null;
+      return row?.status === "cancelled";
+    } catch {
+      return null;
+    }
+  });
+
 /** What the loader resolves for a public session: the public preview or null. */
 type LoaderPreview =
   | {
@@ -348,7 +377,7 @@ export const Route = createFileRoute("/sessions/$sessionId")({
     // D-340: an id with no session row answers HTTP 404. Only a definitive
     // miss 404s; a slow or failed probe (null) keeps the shell so a degraded
     // database never 404s a live session.
-    const [exists, isPublic] = await Promise.all([
+    const [exists, isPublic, cancelled] = await Promise.all([
       withDeadline(
         sessionIdExists({ data: { id: params.sessionId } }).catch(() => null),
         SSR_LOADER_DEADLINE_MS,
@@ -360,6 +389,12 @@ export const Route = createFileRoute("/sessions/$sessionId")({
         SSR_LOADER_DEADLINE_MS,
         null,
         "sessions.$sessionId public",
+      ),
+      withDeadline(
+        sessionIsCancelled({ data: { id: params.sessionId } }).catch(() => null),
+        SSR_LOADER_DEADLINE_MS,
+        null,
+        "sessions.$sessionId cancelled",
       ),
     ]);
     if (shouldReturnSessionNotFound(exists, deps.hasPendingInvite)) throw notFound();
@@ -374,7 +409,7 @@ export const Route = createFileRoute("/sessions/$sessionId")({
           "sessions.$sessionId preview",
         )
       : null;
-    return { noindex: isPublic !== true, preview };
+    return { noindex: isPublic !== true, preview, cancelled: cancelled === true };
   },
   head: ({ params, loaderData }) => {
     // Self-referencing canonical (D-339): the private session detail had none,
@@ -442,8 +477,14 @@ function SessionDetailPageInner() {
   // 2026-12-17: the public preview the loader resolved for a public session, so
   // the server-rendered HTML carries the card instead of only chrome.
   const loaderPreview = (Route.useLoaderData() as
-    | { preview?: LoaderPreview | null }
+    | { preview?: LoaderPreview | null; cancelled?: boolean }
     | undefined)?.preview ?? null;
+  // 24 Dec: the loader's cancellation probe. A cancelled session is an
+  // expected state that RLS hides from non-hosts, so the detail read answers
+  // NOT_FOUND (or can fail transiently); the page must show the "session isn't
+  // here" card for it, never the temporary-problem card.
+  const loaderCancelled =
+    (Route.useLoaderData() as { cancelled?: boolean } | undefined)?.cancelled === true;
   // Spec 015 T062 — localised copy for the join_session refusal codes.
   const { t, locale } = useI18n();
   const signInRedirect = sessionSignInRedirect({ sessionId, invite: invite ?? null });
@@ -1158,6 +1199,17 @@ function SessionDetailPageInner() {
     if (shouldShowAuthWall({ authConfirmed: authConfirmed ?? false, authUser })) {
       return <SessionDetailRecovery kind="AUTH_REQUIRED" signInRedirect={signInRedirect} />;
     }
+    // 24 Dec: the loader already knows this session is cancelled. That is an
+    // expected state (RLS hides the row from non-hosts, so the detail read
+    // answers NOT_FOUND, or can fail transiently for anyone who can't open
+    // it). Once the detail read is no longer pending, show the "session isn't
+    // here" card directly — never the temporary-problem card with TRY AGAIN.
+    // The host of a cancelled session still gets the real page as soon as the
+    // detail read resolves with the row (handled above), and a skeleton while
+    // it is still loading.
+    if (loaderCancelled && detailState.kind !== "LOADING") {
+      return <SessionDetailRecovery kind="NOT_FOUND" />;
+    }
     switch (detailState.kind) {
       case "LOADING":
         return <SessionDetailSkeleton />;
@@ -1698,6 +1750,10 @@ function SessionDetailPageInner() {
   const showSeriesChoices = !!seriesInfo?.inSeries && (seriesInfo?.otherCount ?? 0) > 0;
 
   async function openCancelConfirm() {
+    // A cancelled session cannot be cancelled again — the server refuses it
+    // ("This session has been cancelled and can't be edited."). Never open the
+    // confirm dialog (and its cancel-series choice) for one. 24 Dec E2E.
+    if (s?.status === "cancelled") return;
     setSeriesInfo(null);
     setCancelConfirmOpen(true);
     try {
@@ -2947,7 +3003,7 @@ function SessionDetailPageInner() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      <AlertDialog open={cancelConfirmOpen} onOpenChange={setCancelConfirmOpen}>
+      <AlertDialog open={cancelConfirmOpen && s.status !== "cancelled"} onOpenChange={setCancelConfirmOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{t("sd.cancel.title", { title: s.title })}</AlertDialogTitle>
@@ -2968,14 +3024,14 @@ function SessionDetailPageInner() {
             {showSeriesChoices ? (
               <>
                 <AlertDialogAction
-                  disabled={acting}
+                  disabled={acting || s.status === "cancelled"}
                   onClick={() => void doCancel()}
                   className="bg-white/10 text-foreground hover:bg-white/20"
                 >
                   {t("sd.cancel.onlyOne")}
                 </AlertDialogAction>
                 <AlertDialogAction
-                  disabled={acting}
+                  disabled={acting || s.status === "cancelled"}
                   onClick={() => void doCancelSeries()}
                   className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                 >
@@ -2984,7 +3040,7 @@ function SessionDetailPageInner() {
               </>
             ) : (
               <AlertDialogAction
-                disabled={acting}
+                disabled={acting || s.status === "cancelled"}
                 onClick={() => void doCancel()}
                 className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               >
