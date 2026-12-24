@@ -178,6 +178,9 @@ export function useAddToCartFlow({ source, mode, user, navigate, qc }: AddToCart
         priceCents: guestBagPriceCents(price),
         currency: currency ?? null,
         imageUrl: imageUrl ?? null,
+        // The draft nonce lets /cart's "Continue to checkout" reopen the same
+        // configured kit instead of a checkout that refuses the line.
+        draftId: draft,
       });
       navigate({
         to: "/checkout/guest" as any,
