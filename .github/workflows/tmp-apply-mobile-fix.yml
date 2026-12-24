@@ -1,0 +1,25 @@
+name: tmp-apply-mobile-fix
+on:
+  push:
+    branches: [fix/mobile-tap-targets]
+    paths:
+      - ".github/workflows/tmp-apply-mobile-fix.yml"
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/mobile-tap-targets
+          fetch-depth: 0
+      - name: Apply mobile fixes
+        run: python3 .github/apply-mobile-fix.py
+      - name: Commit
+        run: |
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
+          git add -A
+          git commit -m "fix(ui): 44px tap targets on sessions filters and context buttons; floating cart on /store whenever the header scrolls away"
+          git push origin HEAD:fix/mobile-tap-targets
