@@ -53,7 +53,11 @@ describe("classifySessionDetail — happy paths", () => {
 });
 
 describe("classifySessionDetail — the closed error set from T080", () => {
-  it("NOT_FOUND at missStreak 1 pre-deadline stays LOADING", () => {
+  it("NOT_FOUND at missStreak 1 pre-deadline settles to NOT_FOUND at once (24 Dec)", () => {
+    // A cancelled or missing session is an expected state, not a server failure:
+    // the detail read answers NOT_FOUND and the page shows "This session isn't
+    // here" straight away — no skeleton wait that the deadline could turn into
+    // the temporary-problem card.
     const s = classifySessionDetail(
       baseInput({
         isLoading: false,
@@ -62,7 +66,19 @@ describe("classifySessionDetail — the closed error set from T080", () => {
         msSinceMount: PRE,
       }),
     );
-    expect(s.kind).toBe("LOADING");
+    expect(s.kind).toBe("NOT_FOUND");
+  });
+
+  it("NOT_FOUND with no miss yet still settles immediately", () => {
+    const s = classifySessionDetail(
+      baseInput({
+        isLoading: true,
+        payload: { session: null, error: "NOT_FOUND" },
+        missStreak: 0,
+        msSinceMount: PRE,
+      }),
+    );
+    expect(s.kind).toBe("NOT_FOUND");
   });
 
   it("NOT_FOUND at missStreak 2 becomes NOT_FOUND", () => {

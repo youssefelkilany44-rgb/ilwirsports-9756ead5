@@ -10,6 +10,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { deriveParticipantAuditEntries } from "@/lib/rsvp-audit-derive";
 
 // ── Host settings ──────────────────────────────────────────────────────────
 
@@ -137,7 +138,40 @@ export const getRsvpAuditTrail = createServerFn({ method: "GET" })
       .limit(200);
     if (error) throw new Error(error.message);
 
-    const ids = Array.from(new Set((rows ?? []).map((r: any) => r.actor_id)));
+    // 24 Dec E2E: join/leave never wrote a session_change_log row, so a
+    // session where someone joined and left showed "No RSVP activity yet."
+    // Derive trail entries from session_participants for participants with no
+    // logged rsvp event. Read with the admin client after the host/organizer
+    // check above (an organizer is not the host and RLS would hide the roster).
+    let participantRows: any[] = [];
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: parts } = await (supabaseAdmin as any)
+        .from("session_participants")
+        .select("id, user_id, status, joined_at")
+        .eq("session_id", data.session_id);
+      participantRows = parts ?? [];
+    } catch {
+      /* best-effort: the logged trail still renders without the derived entries */
+    }
+    const loggedRsvpActorIds = new Set(
+      ((rows ?? []) as any[]).filter((r) => r.field === "rsvp").map((r) => r.actor_id),
+    );
+    const derived = deriveParticipantAuditEntries(participantRows, loggedRsvpActorIds);
+    const merged = [
+      ...((rows ?? []) as any[]).map((r) => ({
+        id: r.id as string,
+        actor_id: r.actor_id as string,
+        field: r.field as string,
+        prev_value: (r.prev_value ?? null) as string | null,
+        new_value: (r.new_value ?? null) as string | null,
+        summary: (r.summary ?? "") as string,
+        created_at: r.created_at as string,
+      })),
+      ...derived,
+    ].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+
+    const ids = Array.from(new Set(merged.map((r) => r.actor_id).filter(Boolean)));
     let profMap = new Map<string, any>();
     if (ids.length > 0) {
       const { data: profs } = await supabase
@@ -147,7 +181,7 @@ export const getRsvpAuditTrail = createServerFn({ method: "GET" })
       profMap = new Map((profs ?? []).map((p: any) => [p.id, p]));
     }
 
-    return (rows ?? []).map((r: any) => {
+    return merged.slice(0, 200).map((r) => {
       const p = profMap.get(r.actor_id);
       return {
         id: r.id,

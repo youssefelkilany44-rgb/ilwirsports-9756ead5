@@ -151,6 +151,12 @@ export function ManageSessionSheet({ open, onClose, session, focusView }: Props)
     if (open && focusView) setView(focusView);
   }, [open, focusView]);
 
+  // A session cancelled (here or on another device) while the cancel view is
+  // open must leave that view: there is nothing to cancel. 24 Dec E2E.
+  useEffect(() => {
+    if (open && view === "cancel" && session.status === "cancelled") setView("menu");
+  }, [open, view, session.status]);
+
   // Persist the last opened sub-view across open/close while the sheet
   // stays mounted. Reopening the sheet restores the same context (e.g.
   // Update venue) rather than snapping back to the root menu.
@@ -249,7 +255,7 @@ export function ManageSessionSheet({ open, onClose, session, focusView }: Props)
         {/* Player note now lives inside UnifiedEditorView → Communication section. */}
 
         {view === "history" && <HistoryView session={session} onBack={() => setView("menu")} />}
-        {view === "cancel" && (
+        {view === "cancel" && session.status !== "cancelled" && (
           <CancelView session={session} onDone={onClose} onBack={() => setView("menu")} />
         )}
       </div>
@@ -461,6 +467,11 @@ function MenuView({
     },
   });
 
+  // A cancelled session has nothing left to cancel: offering the control and
+  // letting the submit fail with a generic "Please try again" was a 24 Dec
+  // E2E finding. Hide it (the server would refuse it anyway).
+  const alreadyCancelled = session.status === "cancelled";
+
   const items: Array<{
     icon: any;
     label: string;
@@ -555,13 +566,17 @@ function MenuView({
       hint: t("manage.sheet.menu.historyHint"),
       onClick: () => setView("history"),
     },
-    {
-      icon: Trash2,
-      label: t("manage.sheet.menu.cancel"),
-      hint: t("manage.sheet.menu.cancelHint"),
-      onClick: () => setView("cancel"),
-      tone: "danger",
-    },
+    ...(alreadyCancelled
+      ? []
+      : [
+          {
+            icon: Trash2,
+            label: t("manage.sheet.menu.cancel"),
+            hint: t("manage.sheet.menu.cancelHint"),
+            onClick: () => setView("cancel"),
+            tone: "danger" as const,
+          },
+        ]),
     ...(deletable
       ? [
           {
@@ -1838,7 +1853,7 @@ function CancelView({
       // host to "try again" asks for the one action that can never succeed, so
       // when that is the refusal, show the server's own sentence instead.
       const message = String((e as any)?.message ?? "");
-      if (message.includes("already ended")) {
+      if (message.includes("already ended") || message.includes("already been cancelled")) {
         toast.error(t("manage.cancel.toastFail"), { description: message });
         return;
       }

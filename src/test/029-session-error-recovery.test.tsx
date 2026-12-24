@@ -65,9 +65,12 @@ describe("029 session detail failure states", () => {
     expect(shouldShowAuthWall({ authConfirmed: false, authUser: null })).toBe(false);
   });
 
-  it("keeps a transient null on the skeleton but never past the settle deadline", () => {
+  it("settles a genuine NOT_FOUND at once but never settles LOADING past the deadline", () => {
+    // 24 Dec: the server's settled NOT_FOUND answer is an expected state (a
+    // cancelled session is hidden from non-hosts by RLS), so it goes straight
+    // to the "session isn't here" card instead of holding a skeleton.
     expect(classify({ payload: { session: null, error: "NOT_FOUND" }, missStreak: 1 })).toEqual({
-      kind: "LOADING",
+      kind: "NOT_FOUND",
     });
 
     // Negative control: the indefinite skeleton is unreachable by construction.
