@@ -24,3 +24,18 @@ export function sortStorefrontDisplayItems<T extends StorefrontDisplayItem>(
     })
     .map(({ item }) => item);
 }
+
+
+/**
+ * Products for "The Drop" rail. The fallback hero banner already features one
+ * product in full, so repeating it as the first tile directly below read as a
+ * duplicate card in the 24 Dec mobile QA (7 tiles for 6 products). An authored
+ * hero chooses its own product, so pass heroId null there.
+ */
+export function storefrontDropItems<T extends { id: string }>(
+  items: readonly T[],
+  heroId: string | null,
+  limit = 6,
+): T[] {
+  return items.filter((item) => item.id !== heroId).slice(0, limit);
+}
