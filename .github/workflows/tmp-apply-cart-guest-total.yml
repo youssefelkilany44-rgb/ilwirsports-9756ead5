@@ -1,0 +1,51 @@
+name: tmp-apply-cart-guest-total
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/guest-cart-total
+          fetch-depth: 0
+      - name: Apply patch
+        run: |
+          cat > /tmp/patch.mjs <<'PATCHEOF'
+          import fs from 'node:fs';
+          const edits = [
+            {
+              "file": "src/components/store/Cart.tsx",
+              "old": "                }).format(((guestLine.priceCents ?? 0) * guestLine.qty) / 100)}\n              </p>\n            </div>\n          </div>\n          <p className=\"mt-3 text-xs text-mist\">{t(\"cart.guestSavedNote\")}</p>",
+              "new": "                }).format((guestLine.priceCents ?? 0) / 100)}\n              </p>\n            </div>\n          </div>\n          <div\n            data-testid=\"cart-guest-summary\"\n            className=\"mt-3 space-y-1.5 border-t border-border/60 pt-3\"\n          >\n            <div className=\"flex items-center justify-between gap-4 text-sm\">\n              <span className=\"text-mist\">{t(\"cart.subtotal\")}</span>\n              <span\n                className=\"font-semibold tabular-nums text-pearl notranslate\"\n                translate=\"no\"\n              >\n                {fmt((guestLine.priceCents ?? 0) * guestLine.qty, guestLine.currency ?? \"MYR\")}\n              </span>\n            </div>\n            <div className=\"flex items-center justify-between gap-4 text-sm\">\n              <span className=\"font-medium text-pearl\">{t(\"cart.total\")}</span>\n              <span\n                data-testid=\"cart-guest-total\"\n                className=\"font-display text-lg font-bold tabular-nums text-pearl notranslate\"\n                translate=\"no\"\n              >\n                {fmt((guestLine.priceCents ?? 0) * guestLine.qty, guestLine.currency ?? \"MYR\")}\n              </span>\n            </div>\n          </div>\n          <p className=\"mt-3 text-xs text-mist\">{t(\"cart.guestSavedNote\")}</p>"
+            },
+            {
+              "file": "src/test/cart-guest-line-display.test.tsx",
+              "old": "    expect(screen.getByTestId(\"cart-success\")).toBeTruthy();\n  });\n});",
+              "new": "    expect(screen.getByTestId(\"cart-success\")).toBeTruthy();\n    // 25 Dec 2026: the guest /cart showed a line price but no subtotal or\n    // total anywhere. The summary block now prints both (qty × unit price).\n    expect(screen.getByTestId(\"cart-guest-summary\")).toBeTruthy();\n    expect(screen.getByTestId(\"cart-guest-total\").textContent).toContain(\"35.00\");\n  });\n});"
+            }
+          ];
+
+          for (const e of edits) {
+            const s = fs.readFileSync(e.file, "utf8");
+            const i = s.indexOf(e.old);
+            if (i === -1) throw new Error("anchor not found in " + e.file);
+            if (s.indexOf(e.old, i + 1) !== -1) throw new Error("anchor not unique in " + e.file);
+            fs.writeFileSync(e.file, s.slice(0, i) + e.new + s.slice(i + e.old.length));
+            console.log("patched", e.file);
+          }
+PATCHEOF
+          node /tmp/patch.mjs
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -q .github/workflows/tmp-apply-cart-guest-total.yml
+          git add -A
+          git commit -m "fix(cart): show subtotal and total on the guest cart line"
+          git push origin HEAD:fix/guest-cart-total
