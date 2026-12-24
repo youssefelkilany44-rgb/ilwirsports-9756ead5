@@ -1,6 +1,8 @@
 name: Apply prepared rsvp-cancelled fix patch
 
 on:
+  push:
+    branches: [fix/cancelled-session-ui]
   workflow_dispatch:
 
 permissions:
