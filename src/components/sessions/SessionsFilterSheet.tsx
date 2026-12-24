@@ -93,7 +93,7 @@ export function SessionsFilterSheet({ open, onOpenChange, values, onChange }: Pr
           <button
             onClick={() => onOpenChange(false)}
             aria-label={t("sessions.filter.close")}
-            className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-mist active:scale-95 transition"
+            className="grid h-11 w-11 place-items-center rounded-full border border-border bg-card text-mist active:scale-95 transition"
           >
             <X className="h-4 w-4" />
           </button>
@@ -320,7 +320,7 @@ function Seg({
       onClick={onClick}
       aria-pressed={!!active}
       className={cn(
-        "shrink-0 rounded-full border px-4 py-2 text-[12px] font-semibold tracking-tight transition active:scale-[0.96] focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:outline-none",
+        "inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-full border px-4 py-2 text-[12px] font-semibold tracking-tight transition active:scale-[0.96] focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:outline-none",
         active
           ? "border-[var(--border-active-emerald,_color-mix(in_oklab,var(--emerald-glow)_60%,transparent))] bg-emerald-core/15 text-emerald-glow shadow-[0_0_22px_-8px_color-mix(in_oklab,var(--emerald-glow)_55%,transparent)]"
           : "border-border bg-card text-mist hover:text-pearl",
@@ -351,7 +351,7 @@ function Toggle({
       onClick={onClick}
       aria-pressed={!!active}
       className={cn(
-        "inline-flex items-center gap-2 rounded-full border px-4 py-2 text-[12px] font-semibold transition active:scale-[0.96] focus-visible:ring-2 focus-visible:outline-none",
+        "inline-flex min-h-[44px] items-center gap-2 rounded-full border px-4 py-2 text-[12px] font-semibold transition active:scale-[0.96] focus-visible:ring-2 focus-visible:outline-none",
         isGold ? "focus-visible:ring-gold" : "focus-visible:ring-emerald-glow",
         active
           ? isGold

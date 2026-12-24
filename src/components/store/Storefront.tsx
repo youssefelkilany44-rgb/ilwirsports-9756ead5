@@ -659,21 +659,23 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
 
       {/* Floating cart — appears on scroll so the bag is always reachable while
           browsing. Also a fly-to-cart landing target when the header is off-screen. */}
-      {showFloatingCart && cartCount > 0 && (
+      {showFloatingCart && (
         <Link
           to={cartHref}
           data-cart-fly-target=""
-          aria-label={t("store.cartCount", { count: cartCount })}
+          aria-label={cartCount > 0 ? t("store.cartCount", { count: cartCount }) : "Open cart"}
           className="fixed right-4 z-40 grid h-14 w-14 place-items-center rounded-full border border-gold/40 bg-gradient-gold text-onyx shadow-[0_10px_30px_rgba(212,175,55,0.4)] transition hover:scale-105 active:scale-95 motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in"
           style={{ bottom: "calc(var(--bottom-nav-h, 4rem) + 1rem)" }}
         >
           <ShoppingBag className="h-6 w-6" />
-          <span
-            className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-onyx px-1 font-mono text-[10px] font-bold tabular-nums text-gold ring-2 ring-gold/60"
-            aria-hidden="true"
-          >
-            {cartCount}
-          </span>
+          {cartCount > 0 && (
+            <span
+              className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-onyx px-1 font-mono text-[10px] font-bold tabular-nums text-gold ring-2 ring-gold/60"
+              aria-hidden="true"
+            >
+              {cartCount}
+            </span>
+          )}
         </Link>
       )}
     </div>

@@ -1054,7 +1054,7 @@ function SessionsPage() {
             {origin.source !== "gps" && (
               <button
                 type="button"
-                className="min-h-10 rounded-full border border-emerald-core/40 px-3 font-semibold text-emerald-glow"
+                className="min-h-11 rounded-full border border-emerald-core/40 px-3 font-semibold text-emerald-glow"
                 onClick={() => { setDiscoveryMode("device"); geo.request(); }}
               >
                 {t("sessions.useGps")}
@@ -1065,7 +1065,7 @@ function SessionsPage() {
               aria-pressed={effectiveIgnoreRadius}
               disabled={origin.source === "unknown"}
               onClick={() => setIgnoreRadius((v) => !v)}
-              className="min-h-10 rounded-full border border-border px-3 font-semibold text-pearl disabled:cursor-default disabled:opacity-70"
+              className="min-h-11 rounded-full border border-border px-3 font-semibold text-pearl disabled:cursor-default disabled:opacity-70"
             >
               {origin.source === "unknown" ? t("sessions.filter.allAreas") : ignoreRadius ? t("sessions.filter.nearbyOnly") : t("sessions.filter.allSessions")}
             </button>
