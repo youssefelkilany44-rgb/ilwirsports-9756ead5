@@ -38,6 +38,13 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@tanstack/react-start", () => ({
   useServerFn: (fn: unknown) => fn,
+  createIsomorphicFn: () => {
+    const iso = Object.assign(() => null, {
+      client: (_fn: unknown): unknown => iso,
+      server: (_fn: unknown): unknown => iso,
+    });
+    return iso;
+  },
   createServerFn: () => {
     const chain = {
       middleware: () => chain,
