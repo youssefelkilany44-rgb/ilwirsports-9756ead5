@@ -1,11 +1,21 @@
 type ImportLoader<T> = () => Promise<T>;
 
-const RELOAD_KEY = "ilwir:dynamic-import-reload";
+// Legacy marker key (kept only so stale entries get cleaned up).
+const LEGACY_RELOAD_KEY = "ilwir:dynamic-import-reload";
 // Counter (per session) of how many consecutive auto-reloads we've performed
 // while still failing to load chunks. Once it exceeds MAX_RELOADS we stop
 // the loop and surface a manual "Please refresh" screen instead.
 const RELOAD_COUNT_KEY = "ilwir:dynamic-import-reload-count";
 const MAX_RELOADS = 2;
+// How long the app must stay up without a chunk failure before the counter is
+// cleared, so a tab that survived an earlier deploy starts the next one fresh.
+const HEALTHY_BOOT_MS = 8000;
+// Query param added to the reload URL so the browser (and edge cache) fetch a
+// fresh HTML shell instead of re-serving the old one that points at dead hashes.
+const CACHE_BUST_PARAM = "__ilwir_v";
+
+// Runtime-only guards. A fresh page load resets these (tests re-install too).
+let recoveryScheduled = false;
 
 // Query params that frequently carry sensitive values; always redacted before
 // the URL is sent to the error reporter or analytics.
@@ -79,9 +89,33 @@ function writeReloadCount(n: number) {
 
 function clearReloadState() {
   try {
-    sessionStorage.removeItem(RELOAD_KEY);
+    sessionStorage.removeItem(LEGACY_RELOAD_KEY);
     sessionStorage.removeItem(RELOAD_COUNT_KEY);
   } catch {}
+}
+
+/**
+ * Reload with a cache-busting query param. After a deploy the old HTML shell
+ * can still be served from disk/edge cache and keep pointing at chunk hashes
+ * that no longer exist; a unique query forces a fresh shell + fresh manifest.
+ * Falls back to a plain reload where location.replace is unavailable.
+ */
+function reloadWithCacheBust() {
+  try {
+    const url = new URL(window.location.href);
+    url.searchParams.set(CACHE_BUST_PARAM, String(Date.now()));
+    if (typeof window.location.replace === "function") {
+      window.location.replace(url.toString());
+      return;
+    }
+  } catch {}
+  window.location.reload();
+}
+
+/** Clear the auto-reload counter once the app is confirmed healthy. */
+export function markDynamicImportHealthy() {
+  recoveryScheduled = false;
+  clearReloadState();
 }
 
 /** Read the current reload-loop counter (for analytics dashboards / tests). */
@@ -170,7 +204,8 @@ function showManualRefreshScreen(opts: { offline?: boolean } = {}) {
       offline: isOffline(),
     });
     clearReloadState();
-    window.location.reload();
+    recoveryScheduled = false;
+    reloadWithCacheBust();
   });
   root.querySelector("#ilwir-manual-refresh-home")?.addEventListener("click", () => {
     trackChunkAnalytics("chunk_load.manual_home_clicked", {});
@@ -233,7 +268,11 @@ function reportChunkLoadError(error: unknown, source: string, reloadCount: numbe
 export function recoverFromDynamicImportFailure(error: unknown, source = "unknown"): boolean {
   if (!isDynamicImportFailure(error) || typeof window === "undefined") return false;
 
-  const marker = `${source}:${window.location.pathname}`;
+  // 0. One recovery per page load: several listeners (asset 404, unhandled
+  //    rejection, preload error) usually fire for the same stale chunk.
+  if (recoveryScheduled) return true;
+  recoveryScheduled = true;
+
   const currentCount = readReloadCount();
 
   // 1. Report BEFORE any reload so the server keeps a breadcrumb even if the
@@ -262,13 +301,7 @@ export function recoverFromDynamicImportFailure(error: unknown, source = "unknow
     return true;
   }
 
-  // 4. Prevent double-firing within the same runtime for the same marker.
-  try {
-    if (sessionStorage.getItem(RELOAD_KEY) === marker) return false;
-    sessionStorage.setItem(RELOAD_KEY, marker);
-  } catch {}
-
-  // 5. Increment the counter so the next failure knows this is attempt N+1.
+  // 4. Increment the counter so the next failure knows this is attempt N+1.
   writeReloadCount(currentCount + 1);
   trackChunkAnalytics("chunk_load.auto_reload", {
     route: window.location.pathname,
@@ -283,7 +316,10 @@ export function recoverFromDynamicImportFailure(error: unknown, source = "unknow
         duration: 1500,
         action: {
           label: "Refresh",
-          onClick: () => window.location.reload(),
+          onClick: () => {
+            clearReloadState();
+            reloadWithCacheBust();
+          },
         },
       }),
     )
@@ -300,7 +336,7 @@ export function recoverFromDynamicImportFailure(error: unknown, source = "unknow
       showManualRefreshScreen({ offline: true });
       return;
     }
-    window.location.reload();
+    reloadWithCacheBust();
   }, 500);
   return true;
 }
@@ -323,6 +359,13 @@ export async function safeClientImport<T>(
 
 export function installDynamicImportRecovery() {
   if (typeof window === "undefined") return () => {};
+
+  recoveryScheduled = false;
+  // A page that came up cleanly clears the counter after a short healthy
+  // window, so an old reload count never caps a later deploy's recovery.
+  const healthyTimer = window.setTimeout(() => {
+    if (!recoveryScheduled) clearReloadState();
+  }, HEALTHY_BOOT_MS);
 
   const onUnhandledRejection = (event: PromiseRejectionEvent) => {
     if (recoverFromDynamicImportFailure(event.reason, "unhandled-rejection")) {
@@ -380,6 +423,7 @@ export function installDynamicImportRecovery() {
   window.addEventListener("vite:preloadError", onPreloadError);
   window.addEventListener("error", onResourceError, true);
   return () => {
+    window.clearTimeout(healthyTimer);
     window.removeEventListener("unhandledrejection", onUnhandledRejection);
     window.removeEventListener("error", onError);
     window.removeEventListener("vite:preloadError", onPreloadError);
