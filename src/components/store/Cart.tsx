@@ -612,8 +612,32 @@ export function Cart({ source, mode, embedded = false }: CartProps) {
                 {new Intl.NumberFormat("en-MY", {
                   style: "currency",
                   currency: guestLine.currency ?? "MYR",
-                }).format(((guestLine.priceCents ?? 0) * guestLine.qty) / 100)}
+                }).format((guestLine.priceCents ?? 0) / 100)}
               </p>
+            </div>
+          </div>
+          <div
+            data-testid="cart-guest-summary"
+            className="mt-3 space-y-1.5 border-t border-border/60 pt-3"
+          >
+            <div className="flex items-center justify-between gap-4 text-sm">
+              <span className="text-mist">{t("cart.subtotal")}</span>
+              <span
+                className="font-semibold tabular-nums text-pearl notranslate"
+                translate="no"
+              >
+                {fmt((guestLine.priceCents ?? 0) * guestLine.qty, guestLine.currency ?? "MYR")}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-4 text-sm">
+              <span className="font-medium text-pearl">{t("cart.total")}</span>
+              <span
+                data-testid="cart-guest-total"
+                className="font-display text-lg font-bold tabular-nums text-pearl notranslate"
+                translate="no"
+              >
+                {fmt((guestLine.priceCents ?? 0) * guestLine.qty, guestLine.currency ?? "MYR")}
+              </span>
             </div>
           </div>
           <p className="mt-3 text-xs text-mist">{t("cart.guestSavedNote")}</p>

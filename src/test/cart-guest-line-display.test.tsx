@@ -101,5 +101,9 @@ describe("guest bag line in the cart drawer", () => {
     expect(container.textContent).toContain("35.00");
     expect(container.textContent).not.toContain("0.35");
     expect(screen.getByTestId("cart-success")).toBeTruthy();
+    // 25 Dec 2026: the guest /cart showed a line price but no subtotal or
+    // total anywhere. The summary block now prints both (qty × unit price).
+    expect(screen.getByTestId("cart-guest-summary")).toBeTruthy();
+    expect(screen.getByTestId("cart-guest-total").textContent).toContain("35.00");
   });
 });
