@@ -29,6 +29,7 @@ export type PersistedSessionsState = {
   fee: "any" | "free" | "paid";
   when: "any" | "today" | "tomorrow" | "week";
   query: string;
+  city: string;
   showMap: boolean;
 };
 
@@ -37,6 +38,7 @@ export const DEFAULT_PERSISTED: PersistedSessionsState = {
   fee: "any",
   when: "any",
   query: "",
+  city: "",
   showMap: false,
 };
 
@@ -51,6 +53,7 @@ export function loadPersistedSessionsState(): PersistedSessionsState {
       fee: (parsed.fee as any) ?? "any",
       when: (parsed.when as any) ?? "any",
       query: typeof parsed.query === "string" ? parsed.query : "",
+      city: typeof parsed.city === "string" ? parsed.city : "",
       showMap: !!parsed.showMap,
     };
   } catch {

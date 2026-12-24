@@ -1587,6 +1587,7 @@ const NearbyInput = z.object({
   fee: z.enum(["any", "free", "paid"]).default("any").catch("any"),
   when: z.enum(["any", "today", "tomorrow", "week"]).default("any").catch("any"),
   query: z.string().max(120).optional().nullable().catch(null),
+  city: z.string().max(80).optional().nullable().catch(null),
   limit: z.number().int().min(1).max(100).default(30).catch(30),
   // Cursor = ISO start_at of the last row of the previous page. Pages are
   // ordered by start_at ASC so the cursor is monotonic and stable.
@@ -1638,6 +1639,7 @@ export const listNearbySessions = createServerFn({ method: "POST" })
       log("info", "request", {
         hasAuth: !!auth,
         when: data.when,
+        city: data.city ?? null,
         fee: data.fee,
         sport_id: data.sport_id ?? null,
         radius_km: data.radius_km,
@@ -1653,7 +1655,7 @@ export const listNearbySessions = createServerFn({ method: "POST" })
       let q = supabase
         .from("sessions")
         .select(
-          "id,title,description,sport_id,venue_id,venue_name,venue_address,lat,lng,start_at,end_at,capacity,fee_cents,currency,visibility,min_skill,host_id,status,club_id,is_golden,golden_source,game_template,min_games_per_team,include_host,gender,play_format,photographer,sport_settings,parent_session_id,recurrence_rule,sports(name,slug)",
+          "id,title,description,sport_id,venue_id,venue_name,venue_address,lat,lng,start_at,end_at,capacity,fee_cents,currency,visibility,min_skill,host_id,status,club_id,is_golden,golden_source,game_template,min_games_per_team,include_host,gender,play_format,photographer,sport_settings,parent_session_id,recurrence_rule,city,sports(name,slug)",
         )
         .gt("end_at", new Date().toISOString())
         .neq("status", "cancelled")
@@ -1666,22 +1668,30 @@ export const listNearbySessions = createServerFn({ method: "POST" })
       if (data.fee === "free") q = q.eq("fee_cents", 0);
       if (data.fee === "paid") q = q.gt("fee_cents", 0);
       if (data.query) q = q.ilike("title", `%${data.query}%`);
+      if (data.city) q = q.ilike("city", data.city);
 
+      // Day boundaries are Malaysian time (UTC+8, no DST) so "today" and
+      // "tomorrow" match what a Kuala Lumpur visitor sees on their phone,
+      // regardless of the Worker's server timezone.
       const now = new Date();
+      const MYT_MS = 8 * 60 * 60 * 1000;
+      const mytDay = (offsetDays: number) => {
+        const shifted = new Date(now.getTime() + MYT_MS);
+        const y = shifted.getUTCFullYear();
+        const m = shifted.getUTCMonth();
+        const d = shifted.getUTCDate() + offsetDays;
+        return {
+          start: new Date(Date.UTC(y, m, d, 0, 0, 0, 0) - MYT_MS),
+          end: new Date(Date.UTC(y, m, d, 23, 59, 59, 999) - MYT_MS),
+        };
+      };
       if (data.when === "today") {
-        const end = new Date(now);
-        end.setHours(23, 59, 59, 999);
-        q = q.lte("start_at", end.toISOString());
+        q = q.gte("start_at", mytDay(0).start.toISOString()).lte("start_at", mytDay(0).end.toISOString());
       } else if (data.when === "tomorrow") {
-        const t = new Date(now);
-        t.setDate(t.getDate() + 1);
-        t.setHours(0, 0, 0, 0);
-        const e = new Date(t);
-        e.setHours(23, 59, 59, 999);
-        q = q.gte("start_at", t.toISOString()).lte("start_at", e.toISOString());
+        const day = mytDay(1);
+        q = q.gte("start_at", day.start.toISOString()).lte("start_at", day.end.toISOString());
       } else if (data.when === "week") {
-        const e = new Date(now);
-        e.setDate(e.getDate() + 7);
+        const e = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
         q = q.lte("start_at", e.toISOString());
       }
 
@@ -3872,4 +3882,51 @@ export const revokeSessionCoHost = createServerFn({ method: "POST" })
     const { userId } = context as any;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     return revokeSessionCoHostCore(supabaseAdmin as any, data, { userId });
+  });
+
+
+/**
+ * Distinct upcoming city list for the /sessions city filter rail.
+ * Public read (RLS hides private/club rows for anon, same as listNearbySessions).
+ * Returns the 12 cities with the most upcoming sessions, most active first.
+ */
+export const listSessionCities = createServerFn({ method: "GET" })
+  .inputValidator(() => ({}))
+  .handler(async (): Promise<{ cities: { city: string; count: number }[] }> => {
+    try {
+      const { createClient } = await import("@supabase/supabase-js");
+      const { getRequest } = await import("@tanstack/react-start/server");
+      const SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+      const SUPABASE_PUBLISHABLE_KEY =
+        process.env.SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+      if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) return { cities: [] };
+      const auth = getRequest()?.headers.get("authorization") ?? "";
+      const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+        global: { headers: auth ? { Authorization: auth } : {} },
+        auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
+      });
+      const { data: rows, error } = await supabase
+        .from("sessions")
+        .select("city")
+        .gt("end_at", new Date().toISOString())
+        .neq("status", "cancelled")
+        .in("visibility", ["public", "club"])
+        .not("city", "is", null)
+        .order("start_at", { ascending: true })
+        .limit(500);
+      if (error || !rows) return { cities: [] };
+      const counts = new Map<string, number>();
+      for (const r of rows as Array<{ city?: string | null }>) {
+        const c = typeof r.city === "string" ? r.city.trim() : "";
+        if (!c) continue;
+        counts.set(c, (counts.get(c) ?? 0) + 1);
+      }
+      const cities = Array.from(counts.entries())
+        .map(([city, count]) => ({ city, count }))
+        .sort((a, b) => b.count - a.count || a.city.localeCompare(b.city))
+        .slice(0, 12);
+      return { cities };
+    } catch {
+      return { cities: [] };
+    }
   });

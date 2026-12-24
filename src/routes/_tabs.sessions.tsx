@@ -28,7 +28,8 @@ import { APP_ORIGIN } from "@/lib/routes";
 import { copyTextWithFallback } from "@/lib/clipboard";
 import { buildReviewWhatsAppMessage } from "@/lib/session-review/copy";
 
-import { listNearbySessions } from "@/lib/sessions.functions";
+import { listNearbySessions, listSessionCities } from "@/lib/sessions.functions";
+import { sessionsCityLabel, SESSIONS_DATE_OPTIONS } from "@/lib/sessions-city-labels";
 import { listMySessionsGrouped } from "@/lib/sessions-mine.functions";
 import { useGeoStore } from "@/lib/geo";
 import { useDiscoveryOrigin, useDiscoveryMode } from "@/lib/discovery-origin";
@@ -101,6 +102,7 @@ export const Route = createFileRoute("/_tabs/sessions")({
     tag?: string;
     fee?: string;
     when?: string;
+    city?: string;
     q?: string;
     visibility?: string;
   } => {
@@ -116,6 +118,7 @@ export const Route = createFileRoute("/_tabs/sessions")({
       tag: pick("tag"),
       fee: pick("fee"),
       when: pick("when"),
+      city: pick("city"),
       q: pick("q"),
       visibility: pick("visibility"),
     };
@@ -229,7 +232,7 @@ export function isDiscoveryLoading(queryLoading: boolean, viewerId: string | nul
 
 function SessionsPage() {
   const viewerId = useUserId();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const search = Route.useSearch();
   const navigate = useNavigate({ from: "/sessions" });
   const { highlight, sport: sportSlug, skill: skillFromUrl, gender: genderFromUrl, tag } = search;
@@ -317,6 +320,7 @@ function SessionsPage() {
         | "paid",
       when: ((["any", "today", "tomorrow", "week"] as const).find((v) => v === search.when) ??
         persisted.when) as "any" | "today" | "tomorrow" | "week",
+      city: typeof search.city === "string" ? search.city : persisted.city,
       query: typeof search.q === "string" ? search.q : persisted.query,
       filters: {
         ...persisted.filters,
@@ -340,6 +344,7 @@ function SessionsPage() {
   const [sportId, setSportId] = useState<string | null>(null);
   const [fee, setFee] = useState<"any" | "free" | "paid">(initial.fee);
   const [when, setWhen] = useState<"any" | "today" | "tomorrow" | "week">(initial.when);
+  const [city, setCity] = useState<string>(initial.city);
   const [filters, setFilters] = useState<SessionsFilterValues>(initial.filters);
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [query, setQuery] = useState(initial.query);
@@ -350,6 +355,7 @@ function SessionsPage() {
       persisted.fee) as "any" | "free" | "paid");
     setWhen(((["any", "today", "tomorrow", "week"] as const).find((v) => v === search.when) ??
       persisted.when) as "any" | "today" | "tomorrow" | "week");
+    setCity(typeof search.city === "string" ? search.city : persisted.city);
     setQuery(typeof search.q === "string" ? search.q : persisted.query);
     setFilters({
       ...persisted.filters,
@@ -393,7 +399,7 @@ function SessionsPage() {
   // (c) the search has actually changed.
   useEffect(() => {
     if (!filtersHydrated) return;
-    savePersistedSessionsState({ filters, fee, when, query, showMap: false });
+    savePersistedSessionsState({ filters, fee, when, city, query, showMap: false });
     if (typeof window === "undefined") return;
     if (!didMountFilterSyncRef.current) {
       didMountFilterSyncRef.current = true;
@@ -410,6 +416,7 @@ function SessionsPage() {
       ...search,
       fee: fee === "any" ? undefined : fee,
       when: when === "any" ? undefined : when,
+      city: city || undefined,
       q: query ? query : undefined,
       skill: filters.skill === "any" ? undefined : filters.skill,
       gender: filters.gender === "any" ? undefined : filters.gender,
@@ -428,7 +435,7 @@ function SessionsPage() {
     navLog("sessions", "filter-sync replace-navigate", next);
     void navigate({ search: next as any, replace: true, resetScroll: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filtersHydrated, filters, fee, when, query]);
+  }, [filtersHydrated, filters, fee, when, city, query]);
 
   // Mirror the sheet's distance display picks into the global distance store
   // so cards format their distance the same way.
@@ -489,6 +496,16 @@ function SessionsPage() {
   }, [tag]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fetchNearby = useServerFn(listNearbySessions);
+  const fetchSessionCities = useServerFn(listSessionCities);
+  const { data: sessionCitiesData } = useQuery({
+    queryKey: ["session-cities"],
+    queryFn: () => fetchSessionCities({ data: {} }),
+    staleTime: 5 * 60 * 1000,
+  });
+  const cityOptions = ((sessionCitiesData as any)?.cities ?? []) as Array<{
+    city: string;
+    count: number;
+  }>;
   const lapsed = useIsAuthLapsed();
   const {
     data,
@@ -503,7 +520,7 @@ function SessionsPage() {
     queryKey: [
       "nearby-sessions",
       viewerId,
-      { sportId, fee, when, query: debouncedQuery, radiusKm, ignoreRadius: effectiveIgnoreRadius, lat: origin.lat, lng: origin.lng },
+      { sportId, fee, when, city, query: debouncedQuery, radiusKm, ignoreRadius: effectiveIgnoreRadius, lat: origin.lat, lng: origin.lng },
     ],
     initialPageParam: null as string | null,
     queryFn: async ({ pageParam }) => {
@@ -520,6 +537,7 @@ function SessionsPage() {
             sport_id: sportId,
             fee,
             when,
+            city: city || null,
             query: debouncedQuery || null,
             limit: 30,
             cursor: pageParam,
@@ -549,6 +567,7 @@ function SessionsPage() {
               sportId,
               fee,
               when,
+              city: city || null,
               query: debouncedQuery || null,
               radiusKm,
               lat: origin.lat,
@@ -989,6 +1008,69 @@ function SessionsPage() {
               className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-background via-background/80 to-transparent"
             />
           </div>
+
+          {!isMineTab && (
+            <div className="relative">
+              <div
+                data-testid="sessions-date-rail"
+                className="mt-2 flex items-center gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden scroll-px-2 [scroll-snap-type:x_mandatory]"
+                aria-label={sessionsCityLabel(locale, "byDate")}
+              >
+                {SESSIONS_DATE_OPTIONS.map((w) => (
+                  <SportChip
+                    key={w}
+                    active={when === w}
+                    onClick={() => setWhen(w)}
+                    label={sessionsCityLabel(
+                      locale,
+                      w === "any"
+                        ? "dateAny"
+                        : w === "today"
+                          ? "dateToday"
+                          : w === "tomorrow"
+                            ? "dateTomorrow"
+                            : "dateWeek",
+                    )}
+                    layoutId="date-active"
+                  />
+                ))}
+              </div>
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-background via-background/80 to-transparent"
+              />
+            </div>
+          )}
+
+          {!isMineTab && (cityOptions.length > 0 || !!city) && (
+            <div className="relative">
+              <div
+                data-testid="sessions-city-rail"
+                className="mt-2 flex items-center gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden scroll-px-2 [scroll-snap-type:x_mandatory]"
+                aria-label={sessionsCityLabel(locale, "byCity")}
+              >
+                <SportChip
+                  active={!city}
+                  onClick={() => setCity("")}
+                  label={sessionsCityLabel(locale, "allCities")}
+                  layoutId="city-active"
+                />
+                {cityOptions.map((c) => (
+                  <SportChip
+                    key={c.city}
+                    active={city === c.city}
+                    onClick={() => setCity(c.city)}
+                    label={c.city}
+                    layoutId="city-active"
+                  />
+                ))}
+              </div>
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-background via-background/80 to-transparent"
+              />
+            </div>
+          )}
         </LayoutGroup>
 
         {/* Secondary mini pills ONLY when My Sessions is selected */}
@@ -1218,10 +1300,12 @@ function SportChip({
   active,
   onClick,
   label,
+  layoutId = "sport-active",
 }: {
   active?: boolean;
   onClick?: () => void;
   label: string;
+  layoutId?: string;
 }) {
   return (
     <button
@@ -1235,7 +1319,7 @@ function SportChip({
     >
       {active && (
         <motion.span
-          layoutId="sport-active"
+          layoutId={layoutId}
           transition={{ type: "spring", stiffness: 380, damping: 32 }}
           className="absolute inset-0 -z-10 rounded-full bg-gradient-to-r from-[var(--tab-accent)] to-[var(--tab-accent-glow)] glow-emerald-sm"
           aria-hidden
