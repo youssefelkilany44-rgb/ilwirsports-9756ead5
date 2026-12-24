@@ -1,0 +1,24 @@
+name: tmp membership switch patch
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/membership-switch-invariant
+      - name: Apply patch
+        run: python3 scripts/tmp-membership-patch.py
+      - name: Commit and push
+        run: |
+          git config user.name "Pally"
+          git config user.email "youssefelkilany44@gmail.com"
+          git add src/lib/membership-billing.functions.ts
+          git commit -m "fix(membership): keep the intent row invariant on the post-POST switch refusal"
+          git push origin HEAD:fix/membership-switch-invariant
