@@ -14,7 +14,9 @@ jobs:
         with:
           ref: fix/membership-switch-invariant
       - name: Apply patch
-        run: python3 scripts/tmp-membership-patch.py
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/youssefelkilany44-rgb/ilwirsports-9756ead5/main/scripts/tmp-membership-patch.py -o /tmp/patch.py
+          python3 /tmp/patch.py
       - name: Commit and push
         run: |
           git config user.name "Pally"
