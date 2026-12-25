@@ -634,6 +634,11 @@ function PremiumSessionCardImpl({
         setSwipeProgress(0);
         if (info.offset.x > 70 || info.velocity.x > 500) open();
       }}
+      onClick={(e) => {
+        const target = e.target as HTMLElement | null;
+        if (target?.closest?.("a,button,input,textarea,select,label")) return;
+        open();
+      }}
       className={cn(
         "group relative block overflow-hidden rounded-[var(--radius-card)] border bg-card shadow-depth-1 outline-none transition-[box-shadow,border-color] duration-[var(--dur-base)] ease-[var(--ease-spring)] hover:shadow-depth-2 focus-within:ring-2 focus-within:ring-[color:var(--card-glow)] focus-within:ring-offset-2 focus-within:ring-offset-background",
         !isPast && !reduce && "touch-pan-y cursor-grab active:cursor-grabbing",
