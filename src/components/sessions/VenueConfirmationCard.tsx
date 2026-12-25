@@ -135,7 +135,9 @@ export function VenueConfirmationCard({
       )}
       {showDirty && (
         <p className="mt-2 text-[11px] font-medium text-amber-200">
-          Unsaved venue change — {persisted ? "Save venue" : "Confirm venue"} to persist.
+          {persisted
+            ? "Unsaved venue change — Save venue to persist."
+            : "Selected venue — saved with the session when you create it."}
         </p>
       )}
 
