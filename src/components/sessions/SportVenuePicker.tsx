@@ -200,7 +200,7 @@ export function SportVenuePicker({
         <ChevronRight className="h-4 w-4 text-muted-foreground" />
       </motion.button>
 
-      {(geoStatus === "denied" || geoStatus === "unavailable") && (
+      {(geoStatus === "denied" || geoStatus === "unavailable") && !hasVenue && (
         <div
           role="status"
           className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300/25 bg-amber-300/[0.06] px-3 py-2 text-[11px] text-amber-100"
