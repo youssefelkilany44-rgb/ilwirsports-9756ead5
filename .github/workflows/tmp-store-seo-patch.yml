@@ -1,0 +1,28 @@
+name: tmp store seo patch
+
+on:
+  workflow_dispatch:
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/store-seo-warm
+          fetch-depth: 0
+      - name: Apply patch on branch
+        run: |
+          git fetch origin main
+          git show origin/main:scripts/tmp-store-seo-patch.py > /tmp/patch.py
+          python3 /tmp/patch.py
+      - name: Commit and push
+        run: |
+          git config user.name "YUSUF"
+          git config user.email "youssefelkilany44@gmail.com"
+          git add -A
+          if git diff --cached --quiet; then echo "no changes"; exit 1; fi
+          git commit -m "fix(store): warm SEO list beside storefront loader; truthful paid-join copy"
+          git push origin HEAD:fix/store-seo-warm
