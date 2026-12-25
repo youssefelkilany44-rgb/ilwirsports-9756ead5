@@ -8,6 +8,8 @@
  * Pure 2D canvas, no React. Produces a 4:5 PNG blob ready for WhatsApp/IG share.
  */
 
+import QRCode from "qrcode";
+
 /* ── ILWIR brand bits ──────────────────────────────────────────────── */
 const PILLARS = [
   "Iman • Leadership • Workrate • Ikhlas • Respect",
@@ -1064,8 +1066,9 @@ function drawInfoRow(
   g.fillRect(x, y + 18, 36, 2);
 }
 
-/* Lightweight QR: uses a public renderer (no extra deps).
- * Falls back to a placeholder square if the fetch fails. */
+/* Client-side QR via the bundled `qrcode` lib (no network round-trip,
+ * same renderer as PlayerShareSheet). Falls back to a placeholder square
+ * only if local generation fails. */
 async function drawQR(
   g: CanvasRenderingContext2D,
   url: string,
@@ -1078,8 +1081,13 @@ async function drawQR(
   g.fillStyle = "#fff";
   g.fill();
   try {
-    const src = `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&margin=0&data=${encodeURIComponent(url)}`;
-    const img = await loadImage(src);
+    const dataUrl = await QRCode.toDataURL(url, {
+      width: size,
+      margin: 0,
+      errorCorrectionLevel: "M",
+      color: { dark: "#050707", light: "#FFFFFF" },
+    });
+    const img = await loadImage(dataUrl);
     g.drawImage(img, x, y, size, size);
   } catch {
     g.fillStyle = "#111";
