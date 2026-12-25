@@ -14,11 +14,23 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: python scripts/tmp-tap-patch.py
       - run: |
-          git config user.name "pally-bot"
-          git config user.email "pally@ilwirsports.app"
-          git add -A src/components/identity/PlayerAvatar.tsx src/components/cards/PremiumSessionCard.tsx
-          git diff --cached --stat
-          git commit -m "fix(sessions): 44px tap targets for card distance chip and player avatars"
-          git push origin HEAD:fix/session-tap-targets
+          python - <<'PY'
+          import pathlib, sys
+
+          def patch(path, old, new):
+              p = pathlib.Path(path)
+              s = p.read_text(encoding='utf-8')
+              if old not in s:
+                  print('MISSING in', path, ':', old[:80].replace('\n', '\\n'))
+                  sys.exit(1)
+              if s.count(old) != 1:
+                  print('NOT UNIQUE in', path, ':', s.count(old))
+                  sys.exit(1)
+              p.write_text(s.replace(old, new), encoding='utf-8')
+              print('patched', path)
+
+          avatar_old = ''' + "'''" + '''  return (
+              <span className="relative inline-block" style={wrapperStyle}>
+                <button''' + "'''" + '''
+          PY
