@@ -82,6 +82,70 @@ function socialCardHtml(url: URL, path: string, card: SocialCard): string {
   ].join("\n");
 }
 
+// Short-link click IDs that prove the click came from a channel: Facebook
+// appends fbclid to outbound clicks, Google gclid, TikTok ttclid.
+const CLICK_ID_SOURCE: Array<[param: string, source: string]> = [
+  ["fbclid", "facebook"],
+  ["gclid", "google"],
+  ["ttclid", "tiktok"],
+];
+
+// Referer hostnames that prove the click came from a social channel (the
+// Facebook in-app browser strips referers on some paths, so click IDs above
+// win when both exist).
+const REFERER_SOURCE: Array<[pattern: RegExp, source: string]> = [
+  [/(^|\.)(l\.|lm\.)?facebook\.com$/i, "facebook"],
+  [/(^|\.)(l\.)?instagram\.com$/i, "instagram"],
+  [/(^|\.)t\.co$/i, "twitter"],
+];
+
+function refererHostname(request: Request): string {
+  try {
+    return new URL(request.headers.get("referer") ?? "").hostname;
+  } catch {
+    return "";
+  }
+}
+
+// Resolve the redirect target for one request. The baked-in UTM tags describe
+// the link's home channel (WhatsApp groups); they must not misattribute clicks
+// that provably came from somewhere else (D-CRISP: the /25-duas slug is
+// shared on Facebook too, and facebook traffic was landing as utm_source=
+// whatsapp). Precedence:
+//   1. An explicit utm_source on the short-link URL wins - the sharer tagged
+//      it themselves, so the whole incoming query passes through unchanged.
+//   2. A click ID (fbclid/gclid/ttclid) or a social Referer overrides only
+//      utm_source/utm_medium; the campaign tag stays.
+//   3. Otherwise the baked-in tags stand (the WhatsApp default).
+function resolveRedirectTarget(link: BrandedShortlink, url: URL, request: Request): string {
+  const target = new URL(link.target, url.origin);
+  if (url.searchParams.get("utm_source")) {
+    return `${target.origin}${target.pathname}${url.search}`;
+  }
+  let source: string | null = null;
+  for (const [param, src] of CLICK_ID_SOURCE) {
+    if (url.searchParams.has(param)) {
+      source = src;
+      target.searchParams.set(param, url.searchParams.get(param)!);
+    }
+  }
+  if (!source) {
+    const host = refererHostname(request);
+    for (const [pattern, src] of REFERER_SOURCE) {
+      if (pattern.test(host)) {
+        source = src;
+        break;
+      }
+    }
+  }
+  if (source) {
+    target.searchParams.set("utm_source", source);
+    target.searchParams.set("utm_medium", "social");
+  }
+  const query = target.searchParams.toString();
+  return `${target.origin}${target.pathname}${query ? `?${query}` : ""}`;
+}
+
 export function brandedShortlinkRedirect(request: Request): Response | null {
   if (request.method !== "GET" && request.method !== "HEAD") return null;
   let url: URL;
@@ -106,7 +170,7 @@ export function brandedShortlinkRedirect(request: Request): Response | null {
   return new Response(null, {
     status: 302,
     headers: {
-      location: new URL(link.target, url.origin).toString(),
+      location: resolveRedirectTarget(link, url, request),
       "cache-control": cacheControl,
     },
   });
