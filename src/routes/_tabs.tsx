@@ -71,6 +71,9 @@ function TabsLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const onboardingCheckedFor = useRef<string | null>(null);
+  // Cleared on the next navigation once profiles.onboarded is true, so the
+  // "Finish your profile" invite never lingers after onboarding saves.
+  const onboardingIncompleteRef = useRef(false);
   // Commerce stays browsable for a signed-in account that has not finished
   // onboarding, so the redirect below is skipped on those paths and this flag
   // drives an invitation banner instead of a gate.
@@ -150,7 +153,8 @@ function TabsLayout() {
       const auth = authBoot.getState();
       const userId = auth.user?.id;
       if (!userId) return;
-      if (onboardingCheckedFor.current === userId) return;
+      const alreadyChecked = onboardingCheckedFor.current === userId;
+      if (alreadyChecked && !onboardingIncompleteRef.current) return;
       onboardingCheckedFor.current = userId;
       const started = performance.now();
       const result = await withTimeout(
@@ -195,6 +199,7 @@ function TabsLayout() {
         ms,
       });
       if (data.onboarded === false) {
+        onboardingIncompleteRef.current = true;
         setOnboardingIncomplete(true);
         // Commerce is browsable and buyable without finishing the identity
         // flow: a reel, a bio link or a referral signup lands on a product, and
@@ -214,6 +219,9 @@ function TabsLayout() {
           location.hash,
         );
         navigate({ to: "/onboarding", search: { redirect: target } });
+      } else {
+        onboardingIncompleteRef.current = false;
+        setOnboardingIncomplete(false);
       }
     };
     check();
@@ -221,7 +229,7 @@ function TabsLayout() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [navigate, authBoot.getState().user?.id]);
+  }, [navigate, authBoot.getState().user?.id, pathname]);
 
   // Warm location instantly: hydrate from last-known cache so nearby surfaces
   // render with content on first paint, then silently upgrade to a fresh fix

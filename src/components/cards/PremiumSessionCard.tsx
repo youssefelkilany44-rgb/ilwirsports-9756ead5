@@ -953,9 +953,9 @@ function PremiumSessionCardImpl({
             density="default"
           />
           {cardFeeMode === "checking" && (
-            <p data-testid="split-halves-fee-checking" aria-live="polite" className="mt-1 text-[10px] text-mist">
+            <span data-testid="split-halves-fee-checking" aria-live="polite" className="sr-only">
               {t("sessions.card.pkgChecking")}
-            </p>
+            </span>
           )}
           {cardFeeMode === "unavailable" && (
             <p data-testid="split-halves-fee-unavailable" role="status" className="mt-1 text-[10px] text-amber-300">
