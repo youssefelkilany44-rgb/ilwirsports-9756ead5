@@ -1,0 +1,23 @@
+name: tmp-hotpath-400-fixes
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/hotpath-400-fixes
+          fetch-depth: 0
+      - name: Apply patch
+        run: |
+          git fetch origin main
+          git show origin/main:scripts/tmp-hotpath-400-fixes.py > /tmp/patch.py
+          python3 /tmp/patch.py
+          git config user.name "pally"
+          git config user.email "pally@ilwirsports.app"
+          git add src/lib/staff-lens.functions.ts src/lib/journal.functions.ts
+          git diff --cached --quiet || git commit -m "fix: audit actor column + journal gallery query via albums"
+          git push origin HEAD:fix/hotpath-400-fixes
