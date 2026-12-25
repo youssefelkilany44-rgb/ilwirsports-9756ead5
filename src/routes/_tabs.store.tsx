@@ -62,6 +62,10 @@ export const Route = createFileRoute("/_tabs/store")({
   // browser storefront. No draft/import/supplier/private catalog rows.
   // Bound SSR cold reads; failures degrade to the original client query.
   loader: () => {
+    // Warm the cheap crawlable list alongside the visitor projection: head()
+    // only needs it when the projection misses, and starting it here runs the
+    // two deadlines in parallel instead of stacking 1.5 s + 0.9 s.
+    if (typeof window === "undefined") void crawlableProducts();
     const read = fetchLiveStorefrontHome().catch(() => null);
     // 1.5s: a slow catalogue read must not hold the tab on "Opening Store...".
     // The Storefront client query takes over and fills the grid when it lands
