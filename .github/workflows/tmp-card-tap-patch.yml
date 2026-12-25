@@ -1,0 +1,27 @@
+name: tmp card tap patch
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/session-card-tap
+      - name: Apply patch
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/youssefelkilany44-rgb/ilwirsports-9756ead5/main/scripts/tmp-card-tap-patch.py -o /tmp/patch.py
+          python3 /tmp/patch.py
+      - name: Commit and push
+        run: |
+          git config user.name "Pally"
+          git config user.email "youssefelkilany44@gmail.com"
+          git add src/components/cards/PremiumSessionCard.tsx
+          if git diff --cached --quiet; then echo "no changes"; exit 1; fi
+          git commit -m "fix(sessions): tapping a session card body opens the session detail"
+          git push origin HEAD:fix/session-card-tap
