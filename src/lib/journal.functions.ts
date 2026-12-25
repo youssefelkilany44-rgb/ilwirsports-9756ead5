@@ -164,13 +164,25 @@ export const getJournalOverview = createServerFn({ method: "GET" }).handler(
       const sessions = (sessionRows ?? []) as Array<any>;
       if (sessions.length > 0) {
         const sessionIds = sessions.map((s) => s.id).filter(Boolean);
-        const [reviewRows, { data: photoRows }] = await Promise.all([
+        const [reviewRows, photoRows] = await Promise.all([
           // Phase C: verified reviews only (guest/member never count), paged.
           fetchVerifiedReviewRows(supabaseAdmin as any, sessionIds),
-          (supabaseAdmin as any)
-            .from("gallery_items")
-            .select("session_id")
-            .in("session_id", sessionIds),
+          (async () => {
+            const { data: albumRows } = await (supabaseAdmin as any)
+              .from("gallery_albums")
+              .select("id, session_id")
+              .in("session_id", sessionIds);
+            const albums = (albumRows ?? []) as Array<{ id: string; session_id: string | null }>;
+            const albumToSession = new Map(albums.map((a) => [a.id, a.session_id]));
+            if (albumToSession.size === 0) return [];
+            const { data: itemRows } = await (supabaseAdmin as any)
+              .from("gallery_items")
+              .select("album_id")
+              .in("album_id", Array.from(albumToSession.keys()));
+            return ((itemRows ?? []) as Array<{ album_id: string }>).map((it) => ({
+              session_id: albumToSession.get(it.album_id) ?? null,
+            }));
+          })(),
         ]);
 
         const reviewsBySession = new Map<string, Array<{ stars: number }>>();
