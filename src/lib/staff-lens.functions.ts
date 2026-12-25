@@ -172,7 +172,7 @@ export const getMyStaffStatus = createServerFn({ method: "GET" })
       const { count } = await supabase
         .from("admin_audit_log")
         .select("id", { count: "exact", head: true })
-        .eq("actor_user_id", userId)
+        .eq("actor_id", userId)
         .gte("created_at", startOfDay.toISOString());
       actionsToday = count ?? 0;
     } catch {
