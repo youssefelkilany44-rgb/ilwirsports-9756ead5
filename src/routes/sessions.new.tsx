@@ -2752,6 +2752,7 @@ function ReviewStep({
             : ""
         }`;
   const start = form.start_at ? new Date(form.start_at) : null;
+  const end = form.end_at ? new Date(form.end_at) : null;
 
   // Live joined count — counts actual joined rows only. Attended is not part
   // of the creation-time slots indicator because a newly-created session has
@@ -2841,7 +2842,7 @@ function ReviewStep({
           </div>
         </div>
         <div className="relative mt-5 grid grid-cols-2 gap-2.5 text-[12px]">
-          <Stat k={t("sessions.create.review.when")} v={start ? start.toLocaleString(locale, { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : "—"} />
+          <Stat k={t("sessions.create.review.when")} v={start ? `${start.toLocaleString(locale, { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}${end && !isNaN(end.getTime()) ? ` – ${end.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" })}` : ""}` : "—"} />
           <Stat k={t("sessions.create.venue.label")} v={form.venue_name || form.venue_address || "—"} />
           <Stat k={t("sessions.create.capacity.label")} v={t("sessions.create.review.capacityPlayers", { count: form.capacity })} />
           <Stat k={t("sessions.create.section.visibility")} v={t(`sessions.create.vis.${form.visibility}`)} />
