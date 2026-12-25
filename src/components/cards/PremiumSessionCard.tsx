@@ -877,17 +877,21 @@ function PremiumSessionCardImpl({
               search={{ focus: s.id, mode: "discover" } as any}
               onClick={(e) => e.stopPropagation()}
               data-testid="card-distance"
-              className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] transition active:scale-[0.96] hover:brightness-110"
-              style={{
-                background: "color-mix(in oklab, var(--card-core) 14%, transparent)",
-                color: "var(--card-glow-ink, var(--card-glow))",
-                boxShadow: "inset 0 0 0 1px color-mix(in oklab, var(--card-glow) 28%, transparent)",
-              }}
+              className="ml-auto inline-flex min-h-11 shrink-0 items-center justify-center rounded-full px-1 text-[10px] font-semibold uppercase tracking-[0.16em] transition active:scale-[0.96] hover:brightness-110"
               aria-label={t("sessions.card.showOnMap", { distance: distanceLabel })}
               title={distanceLabel}
             >
-              {distanceLabel}
-              <ChevronRight className="h-3 w-3" />
+              <span
+                className="inline-flex items-center gap-1 rounded-full px-2 py-1"
+                style={{
+                  background: "color-mix(in oklab, var(--card-core) 14%, transparent)",
+                  color: "var(--card-glow-ink, var(--card-glow))",
+                  boxShadow: "inset 0 0 0 1px color-mix(in oklab, var(--card-glow) 28%, transparent)",
+                }}
+              >
+                {distanceLabel}
+                <ChevronRight className="h-3 w-3" />
+              </span>
             </Link>
           </div>
           <VenueSocialProof social={s.venue_social} />
@@ -898,7 +902,7 @@ function PremiumSessionCardImpl({
             >
               {s.is_host ? <Crown className="h-2.5 w-2.5 shrink-0 text-gold" /> : null}
               <span className="shrink-0">{t("sessions.card.hostedBy")}</span>
-              <span className="min-w-0 flex-1 truncate">
+              <span className="min-w-0 flex-1">
                 <PlayerChip
                   userId={s.host_id ?? null}
                   displayName={s.host_name}

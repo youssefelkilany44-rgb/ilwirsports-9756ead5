@@ -174,6 +174,8 @@ function PlayerAvatarInner({
     );
   }
 
+  const hitSize = Math.max(size, 44);
+
   return (
     <span className="relative inline-block" style={wrapperStyle}>
       <button
@@ -183,10 +185,12 @@ function PlayerAvatarInner({
           if (e.key === "Enter" || e.key === " ") handleOpen(e);
         }}
         aria-label={`Open profile of ${displayName ?? "player"}`}
-        className={base}
-        style={wrapperStyle}
+        className="absolute left-1/2 top-1/2 grid -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-transparent p-0 outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx"
+        style={{ width: hitSize, height: hitSize }}
       >
-        {inner}
+        <span className={base} style={wrapperStyle}>
+          {inner}
+        </span>
       </button>
       {presenceDot}
       {verifiedTick}
