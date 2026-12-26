@@ -5,9 +5,11 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - name: List Resend domains
+      - name: Check Resend
         env:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
         run: |
-          echo "key_present=$([ -n "$RESEND_API_KEY" ] && echo yes || echo no)"
-          curl -s -H "Authorization: Bearer $RESEND_API_KEY" https://api.resend.com/domains | python3 -c "import sys,json; d=json.load(sys.stdin); print([(x.get('name'),x.get('status')) for x in d.get('data',[])])"
+          echo "domains status:"
+          curl -s -w "\nHTTP %{http_code}\n" -H "Authorization: Bearer $RESEND_API_KEY" https://api.resend.com/domains
+          echo "send test:"
+          curl -s -w "\nHTTP %{http_code}\n" -X POST https://api.resend.com/emails -H "Authorization: Bearer $RESEND_API_KEY" -H "Content-Type: application/json" -d '{"from":"ILWIR SPORTS <onboarding@resend.dev>","to":["youssefelkilany44@gmail.com"],"subject":"ILWIR admin notification test","text":"Resend test for admin supplier notification."}'
