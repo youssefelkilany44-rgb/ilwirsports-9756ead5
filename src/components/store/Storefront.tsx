@@ -38,7 +38,6 @@ import { kindDisplayLabel } from "@/lib/store/merchandising-presentation";
 import { categoryOf, getStorefrontFilterOptions, matchesStorefrontFilter, normalizeStorefrontFilterId, STOREFRONT_FILTER_GROUPS } from "@/lib/store-category";
 import { filterEnabledBadges, useBadgeDebug, useBadgeSettings } from "@/lib/store-badge-settings";
 import { StoreTeaser } from "./StoreTeaser";
-import { PowerUpRail } from "./PowerUpRail";
 import { useI18n } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
 import { useFeatureFlag } from "@/lib/feature-flags";
@@ -203,8 +202,8 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
   const filtered = useMemo(() => {
     const q = debouncedQuery.trim().toLowerCase();
     // Keep Agent 2 discovery/sorting and Agent 3's canonical taxonomy.
-    const sourceList = activeCat === "all" && !q && sortOrder === "featured"
-      ? physical : products;
+    // XP Power-Ups live on /rewards now; the storefront grid stays physical-only.
+    const sourceList = physical;
     return sortStorefrontDisplayItems(sourceList.filter((p) => {
       const catOk = matchesStorefrontFilter(p, normalizeStorefrontFilterId(activeCat));
       const qOk =
@@ -411,7 +410,7 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
           <p role="status" className="text-xs text-mist">
             {isLoading ? "Loading products…" : isError
               ? "Catalog temporarily unavailable"
-              : `${filtering ? filtered.length : products.length} product${(filtering ? filtered.length : products.length) === 1 ? "" : "s"}${filtering ? " match your selection" : " in the catalog"}`}
+              : `${filtering ? filtered.length : physical.length} product${(filtering ? filtered.length : physical.length) === 1 ? "" : "s"}${filtering ? " match your selection" : " in the catalog"}`}
           </p>
           <label className="flex min-h-11 items-center gap-2 text-xs font-medium text-mist">
             Sort by
@@ -551,7 +550,7 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
             {isFetching ? t("common.retrying") : t("common.retry")}
           </button>
         </div>
-      ) : products.length === 0 ? (
+      ) : physical.length === 0 ? (
         <div
           data-testid="store-empty"
           className="mx-5 mt-3 rounded-2xl border border-border bg-card p-4 text-sm text-mist"
@@ -596,10 +595,20 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
         </div>
       )}
 
-      {/* POWER-UPS — premium digital XP boost rail */}
+      {/* XP POWER-UPS — moved to the Rewards area; the store keeps one pointer */}
       {!filtering && powerUps.length > 0 && (
         <Reveal reduced={reduced}>
-          <PowerUpRail products={powerUps} source={source} mode={mode} />
+          <Link
+            to="/rewards"
+            className="mx-5 mt-8 flex items-center justify-between gap-3 rounded-2xl border border-amber-400/25 bg-gradient-to-r from-amber-500/10 via-card to-card px-4 py-3.5"
+          >
+            <span className="inline-flex items-center gap-2 text-sm font-semibold text-amber-100">
+              <Zap className="h-4 w-4 text-amber-300" /> XP Power-Ups are in Rewards
+            </span>
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-[0.18em] text-gold">
+              Open <ArrowRight className="h-3.5 w-3.5" />
+            </span>
+          </Link>
         </Reveal>
       )}
 

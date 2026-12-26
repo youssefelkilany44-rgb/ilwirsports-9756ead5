@@ -10,6 +10,8 @@ import { getRewards, checkRewardExpiryAlerts } from "@/lib/profile.functions";
 import { cn } from "@/lib/utils";
 import { formatCountdown, computeCountdown } from "@/lib/countdown";
 import { PersonalMotivation } from "@/components/PersonalMotivation";
+import { PowerUpRail } from "@/components/store/PowerUpRail";
+import { useStorefrontHome } from "@/components/store/useStorefrontData";
 // Recharts (~400 KB) lives only inside this below-the-fold chart. Lazy-load it
 // so the rewards route's initial chunk stays lean — the chart streams in after
 // the reward tiles paint, behind a matched skeleton (never a layout jump).
@@ -55,6 +57,16 @@ export const Route = createFileRoute("/rewards")({
 function RewardsPage() {
   const { user } = useAuth();
   const reduced = useReducedMotion();
+  const { data: storeHome } = useStorefrontHome("live");
+  const powerUps = useMemo(
+    () =>
+      (storeHome?.products ?? []).filter(
+        (p) =>
+          p.product_kind === "power_up" ||
+          !!(p.metadata as Record<string, unknown> | null)?.power_up,
+      ),
+    [storeHome?.products],
+  );
   const fn = useServerFn(getRewards);
   const alertFn = useServerFn(checkRewardExpiryAlerts);
   const { data, isLoading, isError, refetch } = useQuery({
@@ -279,6 +291,13 @@ function RewardsPage() {
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
         {announcement}
       </div>
+
+      {/* XP Power-Ups — moved here from the store (owner decision 26 Dec 2026) */}
+      {powerUps.length > 0 && (
+        <div className="-mx-5">
+          <PowerUpRail products={powerUps} source="live" mode="real" />
+        </div>
+      )}
 
       {/* Reward grid */}
       <div className="mt-6 flex items-end justify-between gap-3">
