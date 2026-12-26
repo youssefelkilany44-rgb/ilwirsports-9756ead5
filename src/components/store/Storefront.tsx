@@ -97,7 +97,7 @@ const PILLARS = [
 
 export function Storefront({ source, mode, initialCategory, initialQuery, initialHome }: StorefrontProps) {
   useStorePresence(source === "live" && mode === "real");
-  const { t } = useI18n();
+  const { t, dir } = useI18n();
   const { user } = useAuth();
   const earlyAccessPromoEnabled = useFeatureFlag("store_early_access_promo").enabled;
   const { data, isLoading, isError, error, refetch, isFetching } = useStorefrontHome(source, initialHome);
@@ -342,7 +342,8 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
   return (
     <div
       ref={containerRef}
-      className="relative pb-24 bg-transparent text-foreground"
+      className="ilwir-store-light relative pb-24 bg-transparent text-foreground"
+      dir={dir}
       style={{
         // Only apply the transform WHILE pulling. A persistent transform (even
         // translateY(0)) makes this div a containing block for position:fixed,
@@ -702,6 +703,7 @@ function HexBackdrop() {
   return (
     <div
       aria-hidden="true"
+      data-store-hex=""
       className="pointer-events-none absolute inset-0 z-0 opacity-[0.06]"
       style={{
         backgroundImage:

@@ -469,7 +469,7 @@ export function ProductDetail({ slug, source, mode, initialProduct, initialRails
 }
 
 function ProductDetailForActor({ slug, source, mode, initialProduct, initialRails }: ProductDetailProps) {
-  const { t, locale } = useI18n();
+  const { t, locale, dir } = useI18n();
   const { data, isLoading, isError, error, refetch, isFetching } = useStorefrontProduct(source, slug, initialProduct);
   const earlyAccessPromoEnabled = useFeatureFlag("store_early_access_promo").enabled;
   const product = data?.product;
@@ -1525,12 +1525,13 @@ function ProductDetailForActor({ slug, source, mode, initialProduct, initialRail
       ref={pdpRootRef}
       data-testid="pdp-success"
       data-webmcp-product-slug={slug}
+      dir={dir}
       // Scroll-end reservation = where the bar docks (0px here: BottomNav is
       // suppressed on /product/*, so styles.css resolves --action-bar-offset
       // to 0) + the bar's MEASURED height (which already includes its own
       // safe-area padding) + a small breathing gap, so the last block scrolls
       // fully clear of the bar without a slab of empty space.
-      className="relative min-h-screen bg-onyx pb-[calc(var(--action-bar-offset)+var(--pdp-buy-bar-height,9rem)+0.75rem)] text-pearl"
+      className="ilwir-store-light relative min-h-screen bg-onyx pb-[calc(var(--action-bar-offset)+var(--pdp-buy-bar-height,9rem)+0.75rem)] text-pearl"
       // PDP is always nav-less; pin the docked values locally too so a
       // browser without :has() support still docks the bar flush.
       style={
@@ -1543,6 +1544,7 @@ function ProductDetailForActor({ slug, source, mode, initialProduct, initialRail
       {/* gold ambient — static, no animation */}
       <div
         aria-hidden
+        data-pdp-ambient=""
         className="pointer-events-none absolute inset-x-0 top-0 h-[420px] bg-[radial-gradient(ellipse_at_top,rgba(212,175,55,0.18),transparent_70%)]"
       />
 
@@ -2647,7 +2649,7 @@ function ProductDetailForActor({ slug, source, mode, initialProduct, initialRail
                       src={p.image_url}
                       alt={p.title}
                       loading="lazy"
-                      className="h-full w-full object-cover"
+                      className="h-full w-full object-contain"
                     />
                   ) : (
                     <div className="grid h-full place-items-center">
@@ -2867,7 +2869,7 @@ function ProductDetailForActor({ slug, source, mode, initialProduct, initialRail
                         src={img}
                         alt={r.title}
                         loading="lazy"
-                        className="h-full w-full object-cover transition group-hover:scale-[1.03]"
+                        className="h-full w-full object-contain transition group-hover:scale-[1.03]"
                       />
                     ) : (
                       <div className="grid h-full place-items-center">
@@ -3128,7 +3130,7 @@ function ProductDetailForActor({ slug, source, mode, initialProduct, initialRail
                 <img
                   src={upsell.image_url}
                   alt={upsell.title}
-                  className="h-16 w-16 rounded-xl object-cover ring-1 ring-border"
+                  className="h-16 w-16 rounded-xl object-contain ring-1 ring-border"
                 />
               ) : (
                 <div className="grid h-16 w-16 place-items-center rounded-xl bg-graphite ring-1 ring-border">
@@ -3501,7 +3503,7 @@ function PdpReviewsSection({
                           src={r.photo_url}
                           alt={t("store.pdp.review.photoAlt")}
                           loading="lazy"
-                          className="max-h-60 w-auto object-cover"
+                          className="max-h-60 w-auto object-contain"
                         />
                       </button>
                     )}
@@ -3716,7 +3718,7 @@ function ReviewComposer({
             <img
               src={photoUrl}
               alt="Review upload preview"
-              className="h-16 w-16 rounded-xl object-cover ring-1 ring-border"
+              className="h-16 w-16 rounded-xl object-contain ring-1 ring-border"
             />
             <button
               type="button"
@@ -3775,7 +3777,7 @@ function TopPhotoReview({ reviews }: { reviews: StorefrontReview[] }) {
         src={r.photo_url!}
         alt=""
         loading="lazy"
-        className="h-16 w-16 shrink-0 rounded-xl object-cover ring-1 ring-emerald-400/30"
+        className="h-16 w-16 shrink-0 rounded-xl object-contain ring-1 ring-emerald-400/30"
       />
       <div className="min-w-0">
         <div className="flex items-center gap-2">

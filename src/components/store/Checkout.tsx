@@ -304,7 +304,7 @@ export function Checkout({ source, mode, resumeOrderId }: { source: CheckoutSour
   return <ScopedCheckout key={source + ":" + mode + ":" + (resumeOrderId ?? "") + ":" + (authConfirmed ? user?.id ?? "guest" : "unconfirmed") + ":" + actorRevision} source={source} mode={mode} resumeOrderId={resumeOrderId} />;
 }
 function ScopedCheckout({ source, mode, resumeOrderId }: { source: CheckoutSource; mode: CheckoutMode; resumeOrderId?: string }) {
-  const { t } = useI18n();
+  const { t, dir } = useI18n();
   const nav = useNavigate();
   const qc = useQueryClient();
   const { user, authConfirmed, actorRevision } = useAuth();
@@ -687,7 +687,7 @@ function ScopedCheckout({ source, mode, resumeOrderId }: { source: CheckoutSourc
   if (source === "live" && !authConfirmed) return <CheckoutLoadingShell />;
   if (source === "live" && !actor) {
     return (
-      <div data-testid="checkout-restricted" className="mx-auto max-w-md p-8 text-center">
+      <div data-testid="checkout-restricted" dir={dir} className="ilwir-store-light mx-auto max-w-md p-8 text-center">
         <p className="font-display text-base font-bold text-pearl">{t("cart.signIn")}</p>
         <p className="mt-2 text-xs text-mist">{t("checkout.restricted.body")}</p>
         <div className="mt-4 flex flex-col items-center gap-3">
@@ -716,7 +716,7 @@ function ScopedCheckout({ source, mode, resumeOrderId }: { source: CheckoutSourc
   if(source==="live"&&step==="ship"&&recovery.held)return <CheckoutCreationRecovery recovery={recovery} itemsReady={!!cart?.items.length}
     currentQuoteHash={cartQuery.isLoading||cartQuery.isFetching||((cart?.items.length??0)>0&&(!quoteQuery.data||quoteQuery.isFetching||quoteQuery.isError))?null:cart?.items.length?quoteQuery.data?.quote_hash:undefined}
     onRetry={()=>{creationHold.current=false;setCreationUncertain(false);}} onReplay={replayOriginal} canReplayKnown={!!recovery.stored&&matchesOriginalCheckoutRequest(recovery.stored,originalCreationRequest)} onReplayKnown={(saved,restored)=>replayOriginal(saved,undefined,restored)}/>;
-  if(source==="live"&&mode==="real"&&step==="pay"&&replayed&&order)return <div className="mx-auto max-w-2xl p-5">
+  if(source==="live"&&mode==="real"&&step==="pay"&&replayed&&order)return <div dir={dir} className="ilwir-store-light mx-auto max-w-2xl p-5">
     <h1 className="font-display text-2xl">Checkout</h1>
     {/* An anchor, not a state setter: something re-asserts step "pay" after a
         handler runs, and a navigation cannot be re-asserted. The tab bar is
@@ -741,7 +741,7 @@ function ScopedCheckout({ source, mode, resumeOrderId }: { source: CheckoutSourc
 
   if (step === "ship" && cartQuery.isError) {
     return (
-      <div role="alert" data-testid="checkout-failed" className="mx-auto max-w-md p-8 text-center">
+      <div role="alert" data-testid="checkout-failed" dir={dir} className="ilwir-store-light mx-auto max-w-md p-8 text-center">
         <p className="font-display text-base font-bold text-pearl">Couldn't load checkout</p>
         <p className="mt-2 text-xs text-mist">
           {(cartQuery.error as Error)?.message ||
@@ -765,7 +765,7 @@ function ScopedCheckout({ source, mode, resumeOrderId }: { source: CheckoutSourc
 
   if (resumeError) {
     return (
-      <div data-testid="checkout-resume-error" className="mx-auto max-w-md p-8 text-center">
+      <div data-testid="checkout-resume-error" dir={dir} className="ilwir-store-light mx-auto max-w-md p-8 text-center">
         <p className="text-sm text-amber-200">{resumeError}</p>
         <div className="mt-4 flex justify-center gap-3">
           <Link to="/orders" className="inline-flex min-h-11 items-center rounded-full border border-border px-4 py-2 text-xs font-semibold text-pearl">
@@ -781,7 +781,7 @@ function ScopedCheckout({ source, mode, resumeOrderId }: { source: CheckoutSourc
 
   if (step !== "pay" && (!cart || cart.items.length === 0)) {
     return (
-      <div data-testid="checkout-empty" className="p-8 text-center">
+      <div data-testid="checkout-empty" dir={dir} className="ilwir-store-light p-8 text-center">
         <p className="text-mist">{t("checkout.empty")}</p>
         <Link
           to={source === "preview" ? "/admin/store/preview" : "/store"}
@@ -796,7 +796,8 @@ function ScopedCheckout({ source, mode, resumeOrderId }: { source: CheckoutSourc
   return (
     <div
       data-testid="checkout-success"
-      className="mx-auto max-w-2xl p-5 pb-[calc(var(--bottom-nav-h)+3rem)]"
+      dir={dir}
+      className="ilwir-store-light mx-auto max-w-2xl p-5 pb-[calc(var(--bottom-nav-h)+3rem)]"
     >
       <div className="mb-1">
         <BackButton fallbackTo={source === "preview" ? "/admin/store/preview" : "/cart"} />

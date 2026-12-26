@@ -97,12 +97,12 @@ export const Route = createFileRoute("/checkout/guest")({
 function GuestCheckoutRoute() {
   const { variant, qty, slug, draft, ucp_cart, ucp_token } = Route.useSearch();
   const { user, authConfirmed, loading, actorRevision } = useAuth();
-  const { t } = useI18n();
+  const { t, dir } = useI18n();
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   // Both SSR and the first hydration render must avoid private browser storage.
   if (!mounted || !authConfirmed) return (
-    <div className="mx-auto max-w-lg space-y-4 px-5 py-16" role="status">
+    <div className="ilwir-store-light mx-auto max-w-lg space-y-4 px-5 py-16" dir={dir} role="status">
       <p>{t("common.loading")}</p>
       {mounted && !loading && <button type="button" className="min-h-11 underline"
         onClick={() => window.location.reload()}>{t("common.retry")}</button>}
@@ -147,7 +147,7 @@ function GuestCheckoutPage() {
       (now.user?.id ?? null) === actor && (actor ? now.session?.user.id === actor && !!now.session.access_token : now.session === null);
   };
   const assertCurrent = () => { if (!isCurrent()) throw new Error("guest_checkout_scope_changed"); };
-  const { t } = useI18n();
+  const { t, dir } = useI18n();
   const { variant, qty, slug, draft, ucp_cart, ucp_token } = Route.useSearch();
   const nav = useNavigate();
   const [email, setEmail] = useState("");
@@ -542,7 +542,7 @@ function GuestCheckoutPage() {
     digitalOnly || resolveShippingRegion(country) !== "MY" ? null : t("cart.shippingFreeMy");
 
   return (
-    <div className="mx-auto max-w-lg px-5 py-8">
+    <div dir={dir} className="ilwir-store-light mx-auto max-w-lg px-5 py-8">
       <div className="mb-1">
         <BackButton fallbackTo="/store" />
       </div>
