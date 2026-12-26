@@ -1,10 +1,21 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
+import type { Session } from "@supabase/supabase-js";
 import { Loader2, ShieldAlert, RefreshCw, Clock, MailCheck, Lock } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { currentSession } from "@/lib/current-user";
 import { toast } from "sonner";
 import { resetSchema } from "@/lib/validators/auth";
+import { sanitizeLoginRedirect } from "@/lib/redirect-allowlist";
+import {
+  classifyAuthLinkError,
+  classifyRecoveryError,
+  readRecoveryLink,
+  scrubRecoveryParams,
+  RECOVERY_EXPIRED_MESSAGE,
+  RECOVERY_FAILED_MESSAGE,
+  RECOVERY_MISSING_MESSAGE,
+  type RecoveryLink,
+} from "@/lib/password-recovery";
 import {
   getCooldownSeconds,
   RESEND_COOLDOWN_SECONDS,
@@ -21,6 +32,27 @@ const OG_IMAGE = "https://ilwirsports.app/og-default.jpg";
 const PAGE_URL = "https://ilwirsports.app/reset-password";
 const PAGE_TITLE = "Reset password — ILWIR Sports";
 const PAGE_DESC = "Choose a new password for your ILWIR Sports account.";
+
+type InvalidReason = "expired" | "missing" | "failed";
+
+const INITIAL_RESET_HREF = typeof window !== "undefined" ? window.location.href : "";
+
+function resolveArrivalLink(): RecoveryLink {
+  if (typeof window === "undefined") return { kind: "none" };
+  const live = readRecoveryLink(window.location.href);
+  if (live.kind !== "none") return live;
+  const initial = readRecoveryLink(INITIAL_RESET_HREF);
+  if (initial.kind !== "none") {
+    try {
+      const liveUrl = new URL(window.location.href);
+      const initialUrl = new URL(INITIAL_RESET_HREF);
+      if (liveUrl.pathname === initialUrl.pathname) return initial;
+    } catch {
+      /* fall through */
+    }
+  }
+  return live;
+}
 
 export const Route = createFileRoute("/reset-password")({
   head: () => ({
@@ -40,87 +72,164 @@ export const Route = createFileRoute("/reset-password")({
     ],
     links: [{ rel: "canonical", href: PAGE_URL }],
   }),
+  validateSearch: (search: Record<string, unknown>): { next?: string } => {
+    const raw = search.next ?? search.redirect;
+    const safe = sanitizeLoginRedirect(raw);
+    return safe ? { next: safe } : {};
+  },
   component: ResetPage,
 });
 
 function ResetPage() {
   const navigate = useNavigate();
+  const search = Route.useSearch();
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<"checking" | "ready" | "invalid">("checking");
+  const [invalidReason, setInvalidReason] = useState<InvalidReason>("missing");
+  const [recoveryEmail, setRecoveryEmail] = useState<string | null>(null);
   const ready = status === "ready";
   const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
   const [resending, setResending] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const tick = useRef<ReturnType<typeof setInterval> | null>(null);
+  const graceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   useEffect(() => {
     if (typeof window === "undefined") return;
     let cancelled = false;
 
-    const checkVerification = (
-      session: { user: { email?: string | null; email_confirmed_at?: string | null } } | null,
-    ) => {
-      if (!session?.user) return;
-      if (!session.user.email_confirmed_at) {
-        setUnverifiedEmail(session.user.email ?? null);
+    const markInvalid = (reason: InvalidReason) => {
+      if (cancelled) return;
+      setInvalidReason(reason);
+      setStatus("invalid");
+    };
+
+    const markReady = (session: Session | null) => {
+      if (cancelled) return;
+      const user = session?.user ?? null;
+      if (user?.email) setRecoveryEmail(user.email);
+      if (user && !user.email_confirmed_at) {
+        setUnverifiedEmail(user.email ?? null);
       } else {
         setUnverifiedEmail(null);
       }
+      setStatus("ready");
     };
 
-    // Recovery links can fail before we ever get a session: Supabase appends
-    // the error to the URL hash (e.g. #error=access_denied&error_code=otp_expired).
-    const hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
-    const query = new URLSearchParams(window.location.search);
-    const urlError =
-      hash.get("error_description") ||
-      hash.get("error") ||
-      query.get("error_description") ||
-      query.get("error");
-    if (urlError) {
-      setStatus("invalid");
+    const scrub = () => {
+      try {
+        window.history.replaceState(
+          window.history.state,
+          "",
+          scrubRecoveryParams(window.location.href),
+        );
+      } catch {
+        /* best-effort URL scrubbing */
+      }
+    };
+
+    const acceptStoredSession = async (): Promise<boolean> => {
+      try {
+        const { data } = await supabase.auth.getSession();
+        if (cancelled) return true;
+        if (data.session?.user) {
+          scrub();
+          markReady(data.session);
+          return true;
+        }
+      } catch {
+        /* fall through to invalid */
+      }
+      return false;
+    };
+
+    const link = resolveArrivalLink();
+    if (link.kind === "error") {
+      const kind = classifyRecoveryError({ code: link.code, description: link.description });
+      markInvalid(kind === "expired" ? "expired" : "failed");
       return;
     }
 
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
       if (cancelled) return;
-      if (event === "PASSWORD_RECOVERY" || event === "SIGNED_IN") {
-        setStatus("ready");
-        checkVerification(session);
+      if (event === "PASSWORD_RECOVERY" || (event === "SIGNED_IN" && session?.user)) {
+        markReady(session);
       }
     });
 
     (async () => {
-      // PKCE recovery links arrive as ?code=... and must be exchanged.
-      const code = query.get("code");
-      if (code) {
-        const { error } = await supabase.auth.exchangeCodeForSession(code);
-        if (cancelled) return;
-        if (error) {
-          setStatus("invalid");
+      try {
+        if (link.kind === "tokens") {
+          try {
+            const { data, error } = await supabase.auth.setSession({
+              access_token: link.accessToken,
+              refresh_token: link.refreshToken,
+            });
+            if (cancelled) return;
+            if (!error && data.session?.user) {
+              scrub();
+              markReady(data.session);
+              return;
+            }
+          } catch {
+            /* fall back to a session the SDK may already have installed */
+          }
+          if (await acceptStoredSession()) return;
+          markInvalid("expired");
           return;
         }
-      }
 
-      const session = await currentSession();
-      if (cancelled) return;
-      if (session) {
-        setStatus("ready");
-        checkVerification(session);
+        if (link.kind === "code") {
+          try {
+            const { data, error } = await supabase.auth.exchangeCodeForSession(link.code);
+            if (cancelled) return;
+            if (!error && data.session?.user) {
+              scrub();
+              markReady(data.session);
+              return;
+            }
+          } catch {
+            /* code may already have been exchanged by the SDK initialiser */
+          }
+          if (await acceptStoredSession()) return;
+          markInvalid("expired");
+          return;
+        }
+
+        if (link.kind === "token_hash") {
+          try {
+            const { data, error } = await supabase.auth.verifyOtp({
+              token_hash: link.tokenHash,
+              type: "recovery",
+            });
+            if (cancelled) return;
+            if (!error && data.session?.user) {
+              scrub();
+              markReady(data.session);
+              return;
+            }
+          } catch {
+            /* fall through to the invalid state */
+          }
+          markInvalid("expired");
+          return;
+        }
+
+        if (await acceptStoredSession()) return;
+        graceTimer.current = setTimeout(async () => {
+          if (cancelled) return;
+          if (await acceptStoredSession()) return;
+          markInvalid("missing");
+        }, 2500);
+      } catch {
+        markInvalid("failed");
       }
     })();
 
-    // Implicit-flow tokens (#access_token=...) are processed asynchronously by
-    // the Supabase client. If no recovery session materialises shortly, treat
-    // the link as invalid/expired instead of spinning forever.
-    const timeout = setTimeout(() => {
-      if (cancelled) return;
-      setStatus((s) => (s === "checking" ? "invalid" : s));
-    }, 6000);
-
     return () => {
       cancelled = true;
-      clearTimeout(timeout);
+      if (graceTimer.current) clearTimeout(graceTimer.current);
       sub.subscription.unsubscribe();
     };
   }, []);
@@ -143,12 +252,22 @@ function ResetPage() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     const parsed = resetSchema.safeParse({ password });
     if (!parsed.success) return toast.error(parsed.error.issues[0].message);
     setBusy(true);
+    const emailBefore = recoveryEmail ?? "";
     const { data, error } = await supabase.auth.updateUser({ password: parsed.data.password });
     setBusy(false);
-    if (error) return toast.error(error.message);
+    if (error) {
+      const info = classifyAuthLinkError(error as { message?: string; code?: string; status?: number });
+      if (info.kind === "expired") {
+        setInvalidReason("expired");
+        setStatus("invalid");
+        return;
+      }
+      return toast.error(info.message);
+    }
     toast.success("Password updated.");
 
     const verified = data.user?.email_confirmed_at;
@@ -157,18 +276,49 @@ function ResetPage() {
       await supabase.auth.signOut();
       return;
     }
-    const userId = data.user?.id;
-    if (!userId) {
-      toast.error("Could not load your profile. Please sign in again.");
-      navigate({ to: "/login" });
+
+    let session = null as Session | null;
+    try {
+      session = (await supabase.auth.getSession()).data.session ?? null;
+    } catch {
+      session = null;
+    }
+    const fallbackEmail = data.user?.email ?? emailBefore;
+    if (!session?.user && fallbackEmail) {
+      try {
+        const signedIn = await supabase.auth.signInWithPassword({
+          email: fallbackEmail,
+          password: parsed.data.password,
+        });
+        session = signedIn.data?.session ?? null;
+      } catch {
+        session = null;
+      }
+    }
+    if (!session?.user) {
+      toast.message("Your password is updated. Sign in with your new password.");
+      navigate({ to: "/login", replace: true });
       return;
     }
-    const { data: profileRow } = await supabase
-      .from("profiles")
-      .select("onboarded")
-      .eq("id", userId)
-      .maybeSingle();
-    navigate({ to: profileRow?.onboarded ? "/" : "/onboarding" });
+
+    const userId = data.user?.id ?? session.user.id;
+    let profileRow: { onboarded?: boolean | null } | null = null;
+    try {
+      const res = await supabase
+        .from("profiles")
+        .select("onboarded")
+        .eq("id", userId)
+        .maybeSingle();
+      profileRow = (res.data as { onboarded?: boolean | null } | null) ?? null;
+    } catch {
+      profileRow = null;
+    }
+    if (!profileRow?.onboarded) {
+      navigate({ to: profileRow?.onboarded ? "/" : "/onboarding", replace: true });
+      return;
+    }
+    const safeNext = sanitizeLoginRedirect(search.next);
+    navigate({ to: (safeNext ?? "/") as never, replace: true });
   };
 
   const handleResend = async () => {
@@ -250,7 +400,14 @@ function ResetPage() {
       </AuthShell>
     );
   }
+
   if (status === "invalid") {
+    const detail =
+      invalidReason === "expired"
+        ? RECOVERY_EXPIRED_MESSAGE
+        : invalidReason === "failed"
+          ? RECOVERY_FAILED_MESSAGE
+          : RECOVERY_MISSING_MESSAGE;
     return (
       <AuthShell
         title={
@@ -258,7 +415,7 @@ function ResetPage() {
             Link <span className="text-gradient-gold">expired</span>.
           </>
         }
-        subtitle="This reset link is invalid or has already been used."
+        subtitle="This reset link can't be used."
         backHref="/login"
       >
         <div className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4">
@@ -266,12 +423,9 @@ function ResetPage() {
             <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" />
             <div>
               <div className="text-[10px] font-bold uppercase tracking-[0.25em] text-amber-200">
-                Reset link no longer valid
+                Reset link expired or already used
               </div>
-              <p className="mt-2 text-[12px] leading-relaxed text-pearl">
-                Password reset links expire after a short time and can only be used once. Request a
-                fresh link to continue.
-              </p>
+              <p className="mt-2 text-[12px] leading-relaxed text-pearl">{detail}</p>
             </div>
           </div>
         </div>
@@ -294,7 +448,11 @@ function ResetPage() {
         </>
       }
       subtitle={
-        ready ? "Choose a new password — at least 8 characters." : "Verifying your reset link…"
+        ready
+          ? recoveryEmail
+            ? `Choose a new password for ${recoveryEmail} — at least 8 characters.`
+            : "Choose a new password — at least 8 characters."
+          : "Verifying your reset link…"
       }
       backHref="/login"
     >
