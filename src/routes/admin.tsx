@@ -41,7 +41,7 @@ import {
   CommandSeparator,
   CommandShortcut,
 } from "@/components/ui/command";
-import { LayoutDashboard, Flag, Users, Megaphone, Star, ShoppingBag, Receipt, CreditCard, Building2, QrCode, Truck, LineChart, ShieldCheck, ToggleRight, LogOut, Menu, Search, Bell, Command as CommandIcon, Plus, Activity, TrendingDown, Image as ImageIcon, Smartphone, BarChart3, Pin, PinOff, ChevronDown, ScrollText, CalendarDays, UserPlus, PlugZap } from "lucide-react";
+import { LayoutDashboard, Flag, Users, Megaphone, Star, ShoppingBag, Receipt, CreditCard, Building2, QrCode, Truck, LineChart, ShieldCheck, ToggleRight, LogOut, Menu, Search, Bell, Command as CommandIcon, Plus, Activity, TrendingDown, Image as ImageIcon, Smartphone, BarChart3, Pin, PinOff, ChevronDown, ScrollText, CalendarDays, UserPlus, PlugZap, Tv } from "lucide-react";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { toast } from "sonner";
@@ -257,6 +257,7 @@ const NAV_SECTIONS: {
       { to: "/admin/sessions", label: "Sessions", icon: CalendarDays },
       { to: "/admin/competitions", label: "Competitions", icon: Star },
       { to: "/admin/competitions/new", label: "New Competition", icon: Plus },
+      { to: "/admin/match-viewing", label: "Match Viewing", icon: Tv },
       { to: "/admin/competitions-queue", label: "Competitions Queue", icon: Star },
       { to: "/admin/leagues", label: "Leagues", icon: Star },
       { to: "/admin/flex-disputes", label: "Flex Disputes", icon: Flag },
