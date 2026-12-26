@@ -11,7 +11,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Compass } from "lucide-react";
 import { previewSessionBySlug } from "@/lib/slug.functions";
-import { withDeadline, SSR_LOADER_DEADLINE_MS } from "@/lib/ssr-deadline";
+import { withDeadline, SSR_SESSION_DEADLINE_MS } from "@/lib/ssr-deadline";
 import { APP_BRAND, APP_ORIGIN, shareUrl } from "@/lib/routes";
 import { buildSessionMetaDescription } from "@/lib/session-share-meta";
 import { useAuth } from "@/lib/auth";
@@ -26,7 +26,7 @@ export const Route = createFileRoute("/session/$slug")({
       // Timeout → preview null (generic head); the component's own query refetches.
       res = await withDeadline(
         previewSessionBySlug({ data: { slug: params.slug } }),
-        SSR_LOADER_DEADLINE_MS,
+        SSR_SESSION_DEADLINE_MS,
         null,
         "session.$slug preview",
       );

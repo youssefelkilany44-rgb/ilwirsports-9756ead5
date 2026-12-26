@@ -35,3 +35,9 @@ export function withDeadline<T, F = T>(
 
 /** Default SSR budget for public route loaders (below the edge cancel window). */
 export const SSR_LOADER_DEADLINE_MS = 5_000;
+
+// Session detail / session slug SSR budget. These routes race several reads;
+// 2.5s matches the public preview read's own budget, so a slow database
+// serves the shell and lets the client query take over instead of holding
+// the request for 5-10s.
+export const SSR_SESSION_DEADLINE_MS = 2_500;

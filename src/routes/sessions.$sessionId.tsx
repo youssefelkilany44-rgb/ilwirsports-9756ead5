@@ -1,6 +1,6 @@
 import { SessionPremiumTitle, useSessionDocumentTitle } from "@/components/sessions/SessionPremiumTitle";
 import { createFileRoute, notFound, redirect, Link, useNavigate } from "@tanstack/react-router";
-import { withDeadline, SSR_LOADER_DEADLINE_MS } from "@/lib/ssr-deadline";
+import { withDeadline, SSR_SESSION_DEADLINE_MS } from "@/lib/ssr-deadline";
 import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { VenueMeta } from "@/components/sessions/VenueMeta";
 import { StaffSessionChip } from "@/components/staff/StaffSessionChip";
@@ -392,38 +392,43 @@ export const Route = createFileRoute("/sessions/$sessionId")({
     // D-340: an id with no session row answers HTTP 404. Only a definitive
     // miss 404s; a slow or failed probe (null) keeps the shell so a degraded
     // database never 404s a live session.
-    const [exists, isPublic, cancelled] = await Promise.all([
+    // 2026-12-26: race all four reads under ONE 2.5s budget. Running the
+    // preview after the probes meant a slow database cost 5s + 5s before the
+    // shell rendered; one budget keeps the worst case at 2.5s and the client
+    // query takes over.
+    const [exists, isPublic, cancelled, previewRes] = await Promise.all([
       withDeadline(
         sessionIdExists({ data: { id: params.sessionId } }).catch(() => null),
-        SSR_LOADER_DEADLINE_MS,
+        SSR_SESSION_DEADLINE_MS,
         null,
         "sessions.$sessionId exists",
       ),
       withDeadline(
         sessionIsPublic({ data: { id: params.sessionId } }).catch(() => null),
-        SSR_LOADER_DEADLINE_MS,
+        SSR_SESSION_DEADLINE_MS,
         null,
         "sessions.$sessionId public",
       ),
       withDeadline(
         sessionIsCancelled({ data: { id: params.sessionId } }).catch(() => null),
-        SSR_LOADER_DEADLINE_MS,
+        SSR_SESSION_DEADLINE_MS,
         null,
         "sessions.$sessionId cancelled",
+      ),
+      withDeadline(
+        previewSessionById({ data: { id: params.sessionId } }).catch(() => null),
+        SSR_SESSION_DEADLINE_MS,
+        null,
+        "sessions.$sessionId preview",
       ),
     ]);
     if (shouldReturnSessionNotFound(exists, deps.hasPendingInvite)) throw notFound();
     // 2026-12-17: a public session rendered nothing server-side, so a crawler and
     // a link preview saw only chrome. Read the same public preview /join and
     // /session/<slug> use, bounded by the SSR deadline; a null keeps the shell.
-    const preview = isPublic === true
-      ? await withDeadline(
-          previewSessionById({ data: { id: params.sessionId } }).catch(() => null),
-          SSR_LOADER_DEADLINE_MS,
-          null,
-          "sessions.$sessionId preview",
-        )
-      : null;
+    // previewSessionById only answers for a public session (visibility=public
+    // is filtered server-side), so a private id yields null here.
+    const preview = isPublic === true && previewRes && previewRes.found ? previewRes : null;
     return { noindex: isPublic !== true, preview, cancelled: cancelled === true };
   },
   head: ({ params, loaderData }) => {

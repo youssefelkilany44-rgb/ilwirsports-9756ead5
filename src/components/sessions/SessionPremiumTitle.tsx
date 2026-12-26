@@ -38,10 +38,14 @@ export function useSessionDocumentTitle(title: string | null | undefined, suffix
       og.setAttribute("property", "og:title");
       document.head.appendChild(og);
     }
-    document.title = `${title} · ${suffix} — ILWIR SPORTS`;
+    const appliedTitle = `${title} · ${suffix} — ILWIR SPORTS`;
+    document.title = appliedTitle;
     og.setAttribute("content", `${title} · ${suffix}`);
     return () => {
-      document.title = previousTitle;
+      // Only undo our own title. On SPA navigation the next route's head has
+      // already set the new document.title; restoring a captured value here
+      // would put the previous page's title back (stale tab title).
+      if (document.title === appliedTitle) document.title = previousTitle;
       if (createdOg) og?.remove();
       else if (og && previousOg !== null) og.setAttribute("content", previousOg);
     };
