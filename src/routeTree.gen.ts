@@ -103,6 +103,7 @@ import { Route as TabsIndexRouteImport } from './routes/_tabs.index'
 import { Route as TabsChatsRouteImport } from './routes/_tabs.chats'
 import { Route as TabsClubsRouteImport } from './routes/_tabs.clubs'
 import { Route as TabsDeenRouteImport } from './routes/_tabs.deen'
+import { Route as TabsMatchCentreRouteImport } from './routes/_tabs.match-centre'
 import { Route as TabsProfileRouteImport } from './routes/_tabs.profile'
 import { Route as TabsSessionsRouteImport } from './routes/_tabs.sessions'
 import { Route as TabsStoreRouteImport } from './routes/_tabs.store'
@@ -937,6 +938,11 @@ const TabsClubsRoute = TabsClubsRouteImport.update({
 const TabsDeenRoute = TabsDeenRouteImport.update({
   id: '/deen',
   path: '/deen',
+  getParentRoute: () => TabsRoute,
+} as any)
+const TabsMatchCentreRoute = TabsMatchCentreRouteImport.update({
+  id: '/match-centre',
+  path: '/match-centre',
   getParentRoute: () => TabsRoute,
 } as any)
 const TabsProfileRoute = TabsProfileRouteImport.update({
@@ -2943,6 +2949,7 @@ export interface FileRoutesByFullPath {
   '/chats': typeof TabsChatsRoute
   '/clubs': typeof TabsClubsRoute
   '/deen': typeof TabsDeenRoute
+  '/match-centre': typeof TabsMatchCentreRoute
   '/profile': typeof TabsProfileRoute
   '/sessions': typeof TabsSessionsRoute
   '/store': typeof TabsStoreRoute
@@ -3395,6 +3402,7 @@ export interface FileRoutesByTo {
   '/chats': typeof TabsChatsRoute
   '/clubs': typeof TabsClubsRoute
   '/deen': typeof TabsDeenRoute
+  '/match-centre': typeof TabsMatchCentreRoute
   '/profile': typeof TabsProfileRoute
   '/sessions': typeof TabsSessionsRoute
   '/store': typeof TabsStoreRoute
@@ -3850,6 +3858,7 @@ export interface FileRoutesById {
   '/_tabs/chats': typeof TabsChatsRoute
   '/_tabs/clubs': typeof TabsClubsRoute
   '/_tabs/deen': typeof TabsDeenRoute
+  '/_tabs/match-centre': typeof TabsMatchCentreRoute
   '/_tabs/profile': typeof TabsProfileRoute
   '/_tabs/sessions': typeof TabsSessionsRoute
   '/_tabs/store': typeof TabsStoreRoute
@@ -4258,6 +4267,7 @@ export interface FileRouteTypes {
     | '/llms.txt'
     | '/login'
     | '/manifest.webmanifest'
+    | '/match-centre'
     | '/markets'
     | '/mcp'
     | '/membership'
@@ -4709,6 +4719,7 @@ export interface FileRouteTypes {
     | '/llms.txt'
     | '/login'
     | '/manifest.webmanifest'
+    | '/match-centre'
     | '/markets'
     | '/mcp'
     | '/membership'
@@ -5215,6 +5226,7 @@ export interface FileRouteTypes {
     | '/_tabs/profile'
     | '/_tabs/sessions'
     | '/_tabs/store'
+    | '/_tabs/match-centre'
     | '/admin/ai-calls'
     | '/admin/analytics'
     | '/admin/announcements'
@@ -6485,6 +6497,13 @@ declare module '@tanstack/react-router' {
       path: '/deen'
       fullPath: '/deen'
       preLoaderRoute: typeof TabsDeenRouteImport
+      parentRoute: typeof TabsRoute
+    }
+    '/_tabs/match-centre': {
+      id: '/_tabs/match-centre'
+      path: '/match-centre'
+      fullPath: '/match-centre'
+      preLoaderRoute: typeof TabsMatchCentreRouteImport
       parentRoute: typeof TabsRoute
     }
     '/_tabs/profile': {
@@ -9097,6 +9116,7 @@ interface TabsRouteChildren {
   TabsChatsRoute: typeof TabsChatsRoute
   TabsClubsRoute: typeof TabsClubsRoute
   TabsDeenRoute: typeof TabsDeenRoute
+  TabsMatchCentreRoute: typeof TabsMatchCentreRoute
   TabsProfileRoute: typeof TabsProfileRoute
   TabsSessionsRoute: typeof TabsSessionsRoute
   TabsStoreRoute: typeof TabsStoreRoute
@@ -9109,6 +9129,7 @@ const TabsRouteChildren: TabsRouteChildren = {
   TabsChatsRoute: TabsChatsRoute,
   TabsClubsRoute: TabsClubsRoute,
   TabsDeenRoute: TabsDeenRoute,
+  TabsMatchCentreRoute: TabsMatchCentreRoute,
   TabsProfileRoute: TabsProfileRoute,
   TabsSessionsRoute: TabsSessionsRoute,
   TabsStoreRoute: TabsStoreRoute,
