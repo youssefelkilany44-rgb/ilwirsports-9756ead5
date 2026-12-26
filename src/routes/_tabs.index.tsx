@@ -759,6 +759,14 @@ function HomePage() {
               {t("home.discoveryMap")}
             </Link>
             <Link
+              to="/match-centre"
+              aria-label={locale === "ar" ? "المباريات والنتائج" : "Matches & Live Scores"}
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-gold/50 bg-gold/10 px-4 py-2 text-[12px] font-bold tracking-[0.02em] text-pearl transition-colors hover:bg-gold/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold active:scale-[0.99]"
+            >
+              <Trophy className="h-3.5 w-3.5 text-gold" aria-hidden="true" />
+              {locale === "ar" ? "المباريات والنتائج" : "Matches & Live Scores"}
+            </Link>
+            <Link
               to="/discover"
               // D11-F5 (WCAG 2.5.3) — the name must contain the visible text.
               // The link shows the translated label ("Discover ILWIR"); the
