@@ -1,6 +1,16 @@
 /**
  * Pure parsing helpers for auth redirect URLs that carry one-time credentials.
+ *
+ * Supabase can land on /auth/callback or /reset-password with:
+ *  - implicit flow: `#access_token=...&refresh_token=...&type=...`
+ *  - PKCE flow:     `?code=...`
+ *  - token-hash:    `?token_hash=...&type=recovery|signup|magiclink`
+ *  - or an error:   `#error=access_denied&error_code=otp_expired` / `?error=...`
+ *
+ * Kept free of Supabase imports so the pages react deterministically even if
+ * the SDK already consumed or cleared the URL, and vitest can cover them.
  */
+
 export type CallbackLink =
   | { kind: "tokens"; accessToken: string; refreshToken: string; type: string }
   | { kind: "code"; code: string }
@@ -45,6 +55,7 @@ function readParams(href: string): URLSearchParams {
       /* malformed half - ignore */
     }
   };
+
   let query = "";
   let hash = "";
   try {
@@ -57,6 +68,8 @@ function readParams(href: string): URLSearchParams {
     query = qIndex >= 0 ? beforeHash.slice(qIndex + 1) : "";
     hash = afterHash;
   }
+
+  // Fragment first, query second (query wins on collisions, like supabase-js).
   addFrom(hash);
   addFrom(query);
   return merged;
@@ -69,19 +82,23 @@ export function readCallbackLink(href: string): CallbackLink {
   if (errorCode || errorDescription) {
     return { kind: "error", code: errorCode || "unknown", description: errorDescription };
   }
+
   const accessToken = params.get("access_token");
   const refreshToken = params.get("refresh_token");
   if (accessToken && refreshToken) {
     return { kind: "tokens", accessToken, refreshToken, type: params.get("type") ?? "" };
   }
+
   const tokenHash = params.get("token_hash");
   if (tokenHash) {
     return { kind: "token_hash", tokenHash, type: params.get("type") ?? "recovery" };
   }
+
   const code = params.get("code");
   if (code) {
     return { kind: "code", code };
   }
+
   return { kind: "none" };
 }
 
@@ -107,6 +124,7 @@ export function classifyRecoveryError(input: {
   return "failed";
 }
 
+/** Same-origin path with every auth credential removed from query and hash. */
 export function scrubRecoveryParams(href: string): string {
   try {
     const url = new URL(href);
