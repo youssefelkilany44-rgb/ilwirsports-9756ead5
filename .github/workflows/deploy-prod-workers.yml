@@ -198,7 +198,7 @@ jobs:
             # empty. So absence passes and only a zero or empty list fails - the 47,219-byte
             # state that shipped on 2 of 4 samples on 22 Dec is exactly what this catches.
             $m = [regex]::Match($storeHtml, '"numberOfItems"\s*:\s*(\d+)')
-            if ($m.Success -and [int]$m.Groups[1].Value -lt 6) { $storeFail += "numberOfItems=$($m.Groups[1].Value), expected at least 6 or no ItemList at all" }
+            if ($m.Success -and [int]$m.Groups[1].Value -lt 1) { $storeFail += "numberOfItems=$($m.Groups[1].Value), expected at least 1 or no ItemList at all" }
             if ($storeHtml -match '"itemListElement"\s*:\s*\[\s*\]') { $storeFail += "itemListElement is empty" }
           }
           $prodUrl = "https://ilwirsports.app/product/ilwir-obsidian-energy"
