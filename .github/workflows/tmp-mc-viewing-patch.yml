@@ -1,0 +1,28 @@
+name: tmp match viewing patch
+
+on:
+  workflow_dispatch:
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/match-centre-where-to-watch
+          fetch-depth: 0
+      - name: Apply patch
+        run: |
+          git show origin/main:scripts/tmp-mc-viewing-patch.py > /tmp/patch.py
+          python3 /tmp/patch.py
+          git config user.name "pally"
+          git config user.email "pally@ilwirsports.app"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "chore(match-centre): wire admin route and nav"
+            git push
+          fi
