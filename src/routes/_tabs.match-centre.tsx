@@ -25,6 +25,7 @@ const COPY: Record<Lang, Record<string, string>> = {
     updated: "Last updated",
     notUpdated: "not updated yet",
     stale: "The last refresh failed. Showing the most recent data received.",
+    partial: "Some competition feeds did not answer. Showing the data received so far.",
     unavailable: "The match data could not be loaded right now.",
     retry: "Try again",
     upcomingTitle: "Upcoming fixtures",
@@ -33,6 +34,7 @@ const COPY: Record<Lang, Record<string, string>> = {
     noResults: "No recent results listed by the source right now.",
     round: "Round",
     kickoffLocal: "your local time",
+    kickoffTbd: "kick-off time not listed by the source",
     fullTime: "Full time",
     venue: "Venue",
     vs: "vs",
@@ -51,6 +53,7 @@ const COPY: Record<Lang, Record<string, string>> = {
     updated: "آخر تحديث",
     notUpdated: "لم يتم التحديث بعد",
     stale: "فشل آخر تحديث. تُعرض أحدث بيانات تم استلامها.",
+    partial: "بعض مصادر المسابقات لم تستجب. تُعرض البيانات التي وصلت حتى الآن.",
     unavailable: "تعذّر تحميل بيانات المباريات الآن.",
     retry: "إعادة المحاولة",
     upcomingTitle: "المباريات القادمة",
@@ -59,6 +62,7 @@ const COPY: Record<Lang, Record<string, string>> = {
     noResults: "لا توجد نتائج حديثة مدرجة لدى المصدر حاليًا.",
     round: "الجولة",
     kickoffLocal: "بتوقيتك المحلي",
+    kickoffTbd: "وقت ضربة البداية غير مدرج لدى المصدر",
     fullTime: "انتهت",
     venue: "الملعب",
     vs: "ضد",
@@ -112,6 +116,21 @@ function formatKickoff(iso: string, lang: Lang, timeZone?: string): string {
   }
 }
 
+function formatKickoffDate(isoDate: string, lang: Lang): string {
+  const date = new Date(`${isoDate}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return isoDate;
+  try {
+    return new Intl.DateTimeFormat(lang === "ar" ? "ar-EG" : "en-GB", {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      timeZone: "UTC",
+    }).format(date);
+  } catch {
+    return isoDate;
+  }
+}
+
 /** Renders UTC on the server/first client pass, then the visitor's local zone. */
 function LocalTime({ iso, lang }: { iso: string; lang: Lang }) {
   const [mounted, setMounted] = useState(false);
@@ -140,8 +159,19 @@ function MatchMeta({
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-mist">
       <span className="inline-flex items-center gap-1">
         <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
-        <LocalTime iso={match.kickoffUtc} lang={lang} />
-        <span>· {c.kickoffLocal}</span>
+        {match.kickoffUtc ? (
+          <>
+            <LocalTime iso={match.kickoffUtc} lang={lang} />
+            <span>· {c.kickoffLocal}</span>
+          </>
+        ) : (
+          <>
+            {match.kickoffDate ? (
+              <time dateTime={match.kickoffDate}>{formatKickoffDate(match.kickoffDate, lang)}</time>
+            ) : null}
+            <span>· {c.kickoffTbd}</span>
+          </>
+        )}
       </span>
       {match.venue ? (
         <span className="inline-flex items-center gap-1">
@@ -258,6 +288,7 @@ function MatchCentrePage() {
             source: MATCH_CENTRE_SOURCE_NAME,
             updatedAt: null,
             stale: false,
+            partial: false,
             upcoming: [],
             results: [],
           },
@@ -350,6 +381,12 @@ function MatchCentrePage() {
         {payload?.stale ? (
           <p className="mt-3 rounded-2xl border border-gold/40 bg-gold/10 px-4 py-3 text-[12.5px] text-pearl">
             {c.stale}
+          </p>
+        ) : null}
+
+        {payload?.partial && !payload?.stale ? (
+          <p className="mt-3 rounded-2xl border border-gold/40 bg-gold/10 px-4 py-3 text-[12.5px] text-pearl">
+            {c.partial}
           </p>
         ) : null}
 
