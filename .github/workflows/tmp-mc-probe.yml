@@ -1,0 +1,41 @@
+name: tmp-mc-probe
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Probe endpoints
+        run: |
+          mkdir -p results/mc-probe
+          probe() {
+            name="$1"; url="$2"
+            code=$(curl -s -o "results/mc-probe/$name.json" -w "%{http_code}" --max-time 25 -H "Accept: application/json" -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36" "$url" || echo "000")
+            size=$(wc -c < "results/mc-probe/$name.json")
+            echo "== $name HTTP $code bytes=$size"
+            head -c 900 "results/mc-probe/$name.json"; echo; echo
+          }
+          probe next_egypt_pl "https://www.thesportsdb.com/api/v1/json/123/eventsnextleague.php?id=4829"
+          probe past_egypt_pl "https://www.thesportsdb.com/api/v1/json/123/eventspastleague.php?id=4829"
+          probe next_caf_cl "https://www.thesportsdb.com/api/v1/json/123/eventsnextleague.php?id=4720"
+          probe past_caf_cl "https://www.thesportsdb.com/api/v1/json/123/eventspastleague.php?id=4720"
+          probe next_afcon "https://www.thesportsdb.com/api/v1/json/123/eventsnextleague.php?id=4496"
+          probe day_soccer "https://www.thesportsdb.com/api/v1/json/123/eventsday.php?d=2026-12-26&s=Soccer"
+          probe day_day2 "https://www.thesportsdb.com/api/v1/json/123/eventsday.php?d=2026-12-27"
+          probe day_l_4829 "https://www.thesportsdb.com/api/v1/json/123/eventsday.php?d=2026-12-27&l=4829"
+          probe season_egypt_pl "https://www.thesportsdb.com/api/v1/json/123/eventsseason.php?id=4829&s=2026-2027"
+          probe livescore "https://www.thesportsdb.com/api/v1/json/123/livescore.php?s=Soccer"
+          probe lookup_league_4829 "https://www.thesportsdb.com/api/v1/json/123/lookupleague.php?id=4829"
+          probe leagues_egypt "https://www.thesportsdb.com/api/v1/json/123/search_all_leagues.php?c=Egypt&s=Soccer"
+          probe leagues_all "https://www.thesportsdb.com/api/v1/json/123/all_leagues.php"
+          probe apifootball_nokey "https://v3.football.api-sports.io/status"
+          probe espn_egy "https://site.api.espn.com/apis/site/v2/sports/soccer/egy.1/scoreboard"
+          probe espn_cafcl "https://site.api.espn.com/apis/site/v2/sports/soccer/caf.champions_league/scoreboard"
+      - name: Commit results
+        run: |
+          git config user.name "ilwir-probe"; git config user.email "actions@users.noreply.github.com"
+          git add results/mc-probe
+          git commit -m "probe: match centre data sources" || true
+          git push origin HEAD:probe/mc-probe --force
