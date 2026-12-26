@@ -57,8 +57,13 @@ export type MatchCentreMatch = {
   awayTeam: string;
   homeScore: number | null;
   awayScore: number | null;
-  /** ISO 8601 UTC kick-off timestamp from the source. */
-  kickoffUtc: string;
+  /**
+   * ISO 8601 UTC kick-off timestamp from the source, or null when the source
+   * gave a date but no kick-off time (never invented).
+   */
+  kickoffUtc: string | null;
+  /** YYYY-MM-DD date from the source; used for sorting and date-only display. */
+  kickoffDate: string | null;
   venue: string | null;
   status: MatchCentreStatus;
 };
@@ -71,6 +76,8 @@ export type MatchCentrePayload = {
   updatedAt: string | null;
   /** True when the last refresh failed and this is the last good data. */
   stale: boolean;
+  /** True when some competition feeds failed and this is only what answered. */
+  partial: boolean;
   upcoming: MatchCentreMatch[];
   results: MatchCentreMatch[];
 };
@@ -108,19 +115,25 @@ export function normalizeTheSportsDbEvent(raw: unknown): MatchCentreMatch | null
   const awayTeam = text(event.strAwayTeam);
   const dateEvent = text(event.dateEvent);
   const strTime = text(event.strTime);
-  const rawKickoff =
-    text(event.strTimestamp) ??
-    (dateEvent ? `${dateEvent}T${strTime ?? "00:00:00"}` : null);
-  if (!id || !competitionId || !homeTeam || !awayTeam || !rawKickoff) return null;
+  const rawTimestamp = text(event.strTimestamp);
+
+  // Kick-off: use the source timestamp, else date + time. A date with no time
+  // stays date-only — never invent a midnight kick-off the source never gave.
+  let kickoffUtc: string | null = null;
+  const rawKickoff = rawTimestamp ?? (dateEvent && strTime ? `${dateEvent}T${strTime}` : null);
+  if (rawKickoff) {
+    const withZone = /(?:Z|[+-]\d{2}:?\d{2})$/.test(rawKickoff) ? rawKickoff : `${rawKickoff}Z`;
+    const ms = Date.parse(withZone);
+    if (Number.isFinite(ms)) kickoffUtc = new Date(ms).toISOString();
+  }
+  let kickoffDate: string | null = dateEvent;
+  if (!kickoffDate && kickoffUtc) kickoffDate = kickoffUtc.slice(0, 10);
+  if ((!id || !competitionId || !homeTeam || !awayTeam) || (!kickoffUtc && !kickoffDate)) {
+    return null;
+  }
 
   const postponed = (text(event.strPostponed) ?? "").toLowerCase() === "yes";
   if (postponed) return null;
-
-  const kickoffUtc = /(?:Z|[+-]\d{2}:?\d{2})$/.test(rawKickoff)
-    ? rawKickoff
-    : `${rawKickoff}Z`;
-  const kickoffMs = Date.parse(kickoffUtc);
-  if (!Number.isFinite(kickoffMs)) return null;
 
   const status = (text(event.strStatus) ?? "").toLowerCase();
   const homeScore = score(event.intHomeScore);
@@ -135,7 +148,8 @@ export function normalizeTheSportsDbEvent(raw: unknown): MatchCentreMatch | null
       awayTeam,
       homeScore,
       awayScore,
-      kickoffUtc: new Date(kickoffMs).toISOString(),
+      kickoffUtc,
+      kickoffDate,
       venue: text(event.strVenue),
       status: "finished",
     };
@@ -150,7 +164,8 @@ export function normalizeTheSportsDbEvent(raw: unknown): MatchCentreMatch | null
       awayTeam,
       homeScore: null,
       awayScore: null,
-      kickoffUtc: new Date(kickoffMs).toISOString(),
+      kickoffUtc,
+      kickoffDate,
       venue: text(event.strVenue),
       status: "upcoming",
     };
@@ -173,6 +188,13 @@ export function extractMatchCentreEvents(json: unknown): MatchCentreMatch[] {
   return mapped;
 }
 
+function matchSortMs(match: MatchCentreMatch): number {
+  const iso = match.kickoffUtc ?? (match.kickoffDate ? `${match.kickoffDate}T00:00:00.000Z` : null);
+  if (!iso) return Number.POSITIVE_INFINITY;
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) ? ms : Number.POSITIVE_INFINITY;
+}
+
 export function buildMatchCentreLists(events: MatchCentreMatch[]): {
   upcoming: MatchCentreMatch[];
   results: MatchCentreMatch[];
@@ -185,7 +207,7 @@ export function buildMatchCentreLists(events: MatchCentreMatch[]): {
     unique.push(match);
   }
   const byKickoffAsc = (a: MatchCentreMatch, b: MatchCentreMatch) =>
-    Date.parse(a.kickoffUtc) - Date.parse(b.kickoffUtc);
+    matchSortMs(a) - matchSortMs(b);
   return {
     upcoming: unique.filter((m) => m.status === "upcoming").sort(byKickoffAsc).slice(0, 24),
     results: unique
