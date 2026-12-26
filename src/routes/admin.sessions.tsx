@@ -214,10 +214,10 @@ function AdminSessionsPage() {
             <ul className="space-y-2" role="list" aria-label="Sessions">
               {rows.map((s) => (
                 <li key={s.id} data-testid="admin-session-row">
-                  <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card p-3">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold text-foreground">{s.title}</p>
-                      <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                  <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-3 sm:flex-row sm:flex-wrap sm:items-center">
+                    <div className="min-w-0 w-full sm:flex-1">
+                      <p className="break-words text-sm font-semibold leading-snug text-foreground">{s.title}</p>
+                      <p className="mt-0.5 break-words text-[11px] text-muted-foreground">
                         {formatWhen(s.start_at)}
                         {s.city ? ` · ${s.city}` : ""}
                         {s.capacity ? ` · ${s.capacity} seats` : ""}
@@ -227,7 +227,7 @@ function AdminSessionsPage() {
                           row is the only place an operator can get a shareable
                           link for one. Read-only: two buttons, no navigation. */}
                       <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                        <code className="max-w-full truncate rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                        <code className="max-w-full break-all rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
                           {shareUrl.sessionById(s.id)}
                         </code>
                         <SessionLinkCopyButton
@@ -242,6 +242,7 @@ function AdminSessionsPage() {
                         />
                       </div>
                     </div>
+                    <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
                     <span
                       data-testid="admin-session-status"
                       className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.14em] ${statusTone(s.status)}`}
@@ -267,6 +268,7 @@ function AdminSessionsPage() {
                     >
                       <CalendarX2 className="h-3.5 w-3.5" /> Cancel
                     </button>
+                    </div>
                   </div>
 
                   {openRoster === s.id && (
