@@ -65,6 +65,11 @@ const FIELDS: FieldSpec[] = [
 
 const EMAIL_PATTERN = /^[^@ ]+@[^@. ]+([.][^@. ]{2,})+$/;
 
+const SECTIONS: Record<Lang, string[]> = {
+  en: ["Company & contact", "Brands & catalogue", "Stock & shipping", "Pricing & notes"],
+  ar: ["الشركة والتواصل", "العلامات والكتالوج", "المخزون والشحن", "الأسعار والملاحظات"],
+};
+
 const COPY: Record<Lang, Record<string, string>> = {
   en: {
     tagline: "Play. Connect. Shop.",
@@ -87,7 +92,6 @@ const COPY: Record<Lang, Record<string, string>> = {
     formLabel: "Supplier application form",
     requiredHint: "All fields are required unless marked optional.",
     optionalTag: "Optional",
-    sections: ["Company & contact", "Brands & catalogue", "Stock & shipping", "Pricing & notes"],
     consent:
       "By submitting you agree that ILWIR Sports may contact you about this application. Nothing here is a purchase order or a contract.",
     privacyLead: "Personal data you submit is handled under the ILWIR SPORTS ",
@@ -132,7 +136,6 @@ const COPY: Record<Lang, Record<string, string>> = {
     formLabel: "نموذج طلب المورّد",
     requiredHint: "جميع الحقول مطلوبة ما لم يُذكر أنها اختيارية.",
     optionalTag: "اختياري",
-    sections: ["الشركة والتواصل", "العلامات والكتالوج", "المخزون والشحن", "الأسعار والملاحظات"],
     consent:
       "بإرسالك النموذج توافق على أن تتواصل معك ILWIR SPORTS بخصوص هذا الطلب. لا يُعد هذا أمر شراء ولا عقدًا.",
     privacyLead: "تُعالَج بياناتك الشخصية وفق ",
@@ -258,13 +261,14 @@ function SuppliersPage() {
   const c = COPY[lang];
   const dir = lang === "ar" ? "rtl" : "ltr";
 
+  const sections = SECTIONS[lang];
   const grouped = useMemo(
     () =>
-      c.sections.map((title, index) => ({
+      sections.map((title, index) => ({
         title,
         fields: FIELDS.filter((field) => field.group === index),
       })),
-    [c],
+    [sections],
   );
 
   const validate = (): ErrorMap => {
