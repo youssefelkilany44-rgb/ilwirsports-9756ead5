@@ -1,7 +1,10 @@
 name: tmp-patch-home-cta-label
 
 on:
-  workflow_dispatch:
+  push:
+    branches: [feat/match-centre]
+    paths:
+      - ".github/workflows/tmp-patch-home-cta-label.yml"
 
 permissions:
   contents: write
