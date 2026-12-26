@@ -506,9 +506,7 @@ export function PlayerPrayerCard({
                     className="text-[10px] text-indigo-700/80 dark:text-indigo-200/70"
                     data-testid="nearest-mosque-reasons"
                   >
-                    {mosque.mirror_failures!
-                      .map((failure) => `${failure.host} ${t(mirrorReasonKey(failure.reason))}`)
-                      .join(" · ")}
+                    {Array.from(new Set(mosque.mirror_failures!.map((failure) => t(mirrorReasonKey(failure.reason))))).join(" · ")}
                   </span>
                 ) : null}
                 {!embedded && (<button
@@ -557,7 +555,7 @@ export function PlayerPrayerCard({
                   className="text-[10px] text-indigo-800/70 dark:text-indigo-200/60"
                   data-testid="nearest-mosque-mirror"
                 >
-                  {t("pp.mosqueVia", { host: mosque.mirror })}
+                  {t("pp.mosqueVia", { host: "OpenStreetMap" })}
                 </div>
               ) : null}
               {buildVenueDirectionsUrl({

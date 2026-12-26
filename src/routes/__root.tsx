@@ -270,7 +270,8 @@ function NotFoundComponent() {
     meta.content = "noindex, follow";
     document.head.appendChild(meta);
     return () => {
-      document.title = previousTitle;
+      // Do not clobber a title the next route already set during SPA navigation.
+      if (document.title === "Page not found — ILWIR SPORTS") document.title = previousTitle;
       meta.remove();
     };
   }, []);
