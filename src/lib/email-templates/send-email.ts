@@ -3,16 +3,17 @@ import { render } from '@react-email/render'
 import { EmailAPIError, sendLovableEmail } from '@lovable.dev/email-js'
 import { TEMPLATES } from './registry'
 
-// Server-only: reads LOVABLE_API_KEY. Never import from client components.
+// Server-only. Prefers Resend (RESEND_API_KEY) when configured. The legacy
+// Lovable managed email API is only kept as a fallback for environments that
+// still set LOVABLE_API_KEY and no Resend key.
 
-// Configuration baked in at scaffold time
 export const SITE_NAME = "ILWIRSPORTS.APP"
-// SENDER_DOMAIN is the verified sender subdomain FQDN (e.g., "notify.example.com").
-// It MUST match the subdomain delegated to Lovable's nameservers. NEVER use the root domain.
+// Legacy Lovable sender subdomain (kept exported for the marketing transport).
 export const SENDER_DOMAIN = "updates.ilwirsports.app"
-// FROM_DOMAIN is the domain shown in the From: header (e.g., "example.com").
-// Can be the root domain when display_from_root is enabled — this is cosmetic only.
 export const FROM_DOMAIN = "updates.ilwirsports.app"
+// Resend-verified sending domain (DKIM at resend._domainkey.auth.ilwirsports.app).
+export const RESEND_FROM_DOMAIN = "auth.ilwirsports.app"
+export const RESEND_FROM = `${SITE_NAME} <noreply@${RESEND_FROM_DOMAIN}>`
 
 export type SendTemplateEmailResult =
   | { sent: true }
@@ -25,23 +26,58 @@ export interface SendTemplateEmailOptions {
   replyTo?: string
 }
 
+async function sendViaResend(args: {
+  apiKey: string
+  to: string
+  subject: string
+  html: string
+  text: string
+  idempotencyKey: string
+  replyTo?: string
+}): Promise<SendTemplateEmailResult> {
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${args.apiKey}`,
+      'Content-Type': 'application/json',
+      'Idempotency-Key': args.idempotencyKey,
+    },
+    body: JSON.stringify({
+      from: process.env['EMAIL_FROM']?.trim() || RESEND_FROM,
+      to: [args.to],
+      subject: args.subject,
+      html: args.html,
+      text: args.text,
+      ...(args.replyTo ? { reply_to: args.replyTo } : {}),
+    }),
+  })
+  let body: any = null
+  try {
+    body = await res.json()
+  } catch {
+    body = null
+  }
+  if (!res.ok) {
+    const message = String(body?.message || body?.error || `HTTP ${res.status}`)
+    if ((res.status === 403 || res.status === 422) && /suppress|blacklist|unsubscrib/i.test(message)) {
+      return { sent: false, reason: 'recipient_suppressed' }
+    }
+    throw new Error(`Resend ${res.status}: ${message}`)
+  }
+  if (!body?.id) throw new Error('Resend returned no message id')
+  return { sent: true }
+}
+
 /**
- * Renders a registered template and sends it through Lovable's managed email
- * API. Suppression, retries, and rate limits are enforced by Lovable
- * server-side. A suppressed recipient is an expected outcome
- * ({ sent: false }); any other failure throws — EmailAPIError exposes
- * .code and .status for branching.
+ * Renders a registered template and sends it. Uses Resend when
+ * RESEND_API_KEY is configured (the Worker has it set on every deploy); the
+ * Lovable managed API is a legacy fallback only.
  */
 export async function sendTemplateEmail(
   templateName: string,
   to: string,
   options: SendTemplateEmailOptions = {}
 ): Promise<SendTemplateEmailResult> {
-  const apiKey = process.env['LOVABLE_API_KEY']
-  if (!apiKey) {
-    throw new Error('LOVABLE_API_KEY is not configured')
-  }
-
   const template = TEMPLATES[templateName]
   if (!template) {
     throw new Error(
@@ -64,6 +100,24 @@ export async function sendTemplateEmail(
     typeof template.subject === 'function'
       ? template.subject(templateData)
       : template.subject
+
+  const resendKey = process.env['RESEND_API_KEY']?.trim()
+  if (resendKey) {
+    return sendViaResend({
+      apiKey: resendKey,
+      to: recipient,
+      subject,
+      html,
+      text,
+      idempotencyKey: options.idempotencyKey || crypto.randomUUID(),
+      replyTo: options.replyTo,
+    })
+  }
+
+  const apiKey = process.env['LOVABLE_API_KEY']
+  if (!apiKey) {
+    throw new Error('Email transport is not configured: RESEND_API_KEY is missing')
+  }
 
   try {
     await sendLovableEmail(
