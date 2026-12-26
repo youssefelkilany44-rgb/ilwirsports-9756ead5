@@ -1,7 +1,6 @@
 import * as React from "react";
 import { useEffect, useRef, useState } from "react";
 import { FeatureGate } from "@/components/feature/FeatureGate";
-import { useFeatureFlag } from "@/lib/feature-flags";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useQuery, useIsMutating } from "@tanstack/react-query";
@@ -16,6 +15,7 @@ import { SmartRegionSuggestion } from "@/components/location/SmartRegionSuggesti
 import { LocationBenefitCard } from "@/components/location/LocationBenefitCard";
 import { LuxuryClubIcon } from "@/components/LuxuryClubIcon";
 import { SectionHeader } from "@/components/SectionHeader";
+import { HomeStoreProducts } from "@/components/home/HomeStoreProducts";
 import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { StaffOnly } from "@/components/staff/StaffOnly";
 import { DevGpsSimulator } from "@/components/dev/DevGpsSimulator";
@@ -38,6 +38,8 @@ import { HomeIntro } from "@/components/home/HomeIntro";
 import { HomeGettingStarted } from "@/components/home/HomeGettingStarted";
 import { LatestGuidesRail } from "@/components/seo/LatestGuidesRail";
 import { getRecentPublishedArticles } from "@/lib/recent-articles.functions";
+import { getHomeStoreProducts } from "@/lib/home-store-products.functions";
+import type { HomeStoreProduct } from "@/lib/home-store-products";
 import { withDeadline, SSR_LOADER_DEADLINE_MS } from "@/lib/ssr-deadline";
 import { useI18n } from "@/lib/i18n";
 import { isDebugSurfaceVisible } from "@/lib/debug-visibility";
@@ -68,7 +70,6 @@ import {
   Trophy,
   MessagesSquare,
   Loader2,
-  ShoppingBag,
   AlertTriangle,
   Sliders,
   Radar,
@@ -79,16 +80,25 @@ import { PROOF_MOTION_TOKENS } from "@/components/home/proof-tiles-motion";
 
 export const Route = createFileRoute("/_tabs/")({
   loader: async () => {
-    // SSR-latest guides for the signed-out rail; a slow DB must never hang the
-    // homepage, so a timeout degrades to an empty rail (the rest of the page
-    // renders unchanged).
-    const latestGuides = await withDeadline(
-      getRecentPublishedArticles({ data: { limit: 6 } }),
-      SSR_LOADER_DEADLINE_MS,
-      [],
-      "home latest-guides",
-    );
-    return { latestGuides };
+    // SSR-latest guides for the signed-out rail + the real public store
+    // products for the home store section. A slow DB must never hang the
+    // homepage, so each read has the same deadline and degrades to an empty
+    // list (the rest of the page renders unchanged).
+    const [latestGuides, storeProducts] = await Promise.all([
+      withDeadline(
+        getRecentPublishedArticles({ data: { limit: 6 } }),
+        SSR_LOADER_DEADLINE_MS,
+        [],
+        "home latest-guides",
+      ),
+      withDeadline(
+        getHomeStoreProducts(),
+        SSR_LOADER_DEADLINE_MS,
+        [] as HomeStoreProduct[],
+        "home store-products",
+      ),
+    ]);
+    return { latestGuides, storeProducts };
   },
   head: () => ({
     meta: [
@@ -542,9 +552,8 @@ function HomeSkeleton() {
 
 function HomePage() {
   const { t, locale } = useI18n();
-  const { latestGuides } = Route.useLoaderData();
+  const { latestGuides, storeProducts } = Route.useLoaderData();
   const fetchFeed = useServerFn(getHomeFeed);
-  const homeStoreFlagEnabled = useFeatureFlag("home_store_drops").enabled;
   const { isAuthenticated, loading: authLoading } = useAuth();
   const geoStatus = useGeoStore((s) => s.status);
   const degradedRef = useRef<null | "timeout" | "error">(null);
@@ -633,7 +642,6 @@ function HomePage() {
     liveCount,
     liveSessionId,
     clubs,
-    products,
     whatsapp,
     stats,
     latestPostSessionRecap,
@@ -863,115 +871,8 @@ function HomePage() {
         </>
       )}
 
-      {/* Jersey drops */}
-      {homeStoreFlagEnabled && (
-        <>
-          <SectionHeader
-            eyebrow={t("home.drops")}
-            title={t("home.jerseyDrops")}
-            action={
-              <Link
-                to="/store"
-                className="text-[10.5px] font-bold uppercase tracking-[0.22em] text-gold transition hover:text-gold/80"
-              >
-                {t("home.seeAll")}
-              </Link>
-            }
-          />
-          {isFetching && products.length === 0 ? (
-            <div className="grid grid-cols-2 gap-3 px-5">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <div
-                  key={i}
-                  className="overflow-hidden rounded-3xl border border-border/60 bg-gradient-to-b from-card/60 to-card/30 shadow-depth-2"
-                >
-                  <div className="aspect-[4/5] w-full animate-pulse bg-graphite/80" />
-                  <div className="flex items-end justify-between gap-2 p-3">
-                    <div className="min-w-0 flex-1 space-y-2">
-                      <div className="h-3 w-3/4 animate-pulse rounded bg-graphite/80" />
-                      <div className="h-2.5 w-1/3 animate-pulse rounded bg-graphite/60" />
-                    </div>
-                    <div className="h-8 w-8 animate-pulse rounded-full bg-graphite/80" />
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : products.length > 0 ? (
-            <div className="grid grid-cols-2 gap-3 px-5">
-              {products.slice(0, 4).map((p: any) => {
-                const img = (p.product_images ?? []).sort(
-                  (a: any, b: any) => (a.position ?? 0) - (b.position ?? 0),
-                )[0]?.url;
-                return (
-                  <Link
-                    key={p.id}
-                    to="/store"
-                    className="group relative block overflow-hidden rounded-3xl border border-border/60 bg-gradient-to-b from-card/80 to-card/40 backdrop-blur-md shadow-depth-2 transition-all hover:border-gold/30 hover:shadow-[0_8px_32px_-8px_oklch(0.78_0.15_92_/_0.25)] hover:scale-[1.02] active:scale-[0.98]"
-                  >
-                    <div className="relative aspect-[4/5] w-full overflow-hidden bg-graphite">
-                      {img ? (
-                        <img
-                          {...imgProps(img, { width: 240, quality: 70 })}
-                          alt={p.title ?? t("home.productImage")}
-                          className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
-                        />
-                      ) : (
-                        <div className="grid h-full w-full place-items-center text-mist">
-                          <ShoppingBag className="h-8 w-8" />
-                        </div>
-                      )}
-                    </div>
-                    <div className="flex items-end justify-between gap-2 p-3">
-                      <div className="min-w-0">
-                        <p className="truncate font-display text-[13px] font-semibold text-pearl">
-                          {p.title}
-                        </p>
-                        <p className="text-[11px] text-mist">
-                          {p.currency ?? "MYR"} {new Intl.NumberFormat(locale).format(p.price_cents / 100)}
-                        </p>
-                      </div>
-                      <span className="grid h-8 w-8 place-items-center rounded-full bg-gradient-to-br from-gold to-gold/70 text-onyx shadow-[0_4px_12px_-4px_oklch(0.78_0.15_92_/_0.5)] transition-transform group-hover:scale-110">
-                        +
-                      </span>
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="mx-5 rounded-3xl border border-dashed border-gold/30 bg-gradient-to-br from-card/60 to-card/30 px-5 py-8 text-center backdrop-blur-md">
-              <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br from-gold/20 to-gold/5 ring-1 ring-gold/30">
-                <ShoppingBag className="h-6 w-6 text-gold" />
-              </div>
-              <p className="font-display text-[14px] font-semibold text-pearl">
-                {t("home.noDrops")}
-              </p>
-              <p className="mx-auto mt-1 max-w-xs text-[12px] leading-relaxed text-mist">
-                {t("home.noDropsBody")}
-              </p>
-              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    void refetch();
-                    toast(t("home.checkingDrops"));
-                  }}
-                  disabled={isFetching}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-gold/40 bg-gold/10 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-gold transition hover:bg-gold/20 disabled:opacity-50"
-                >
-                  {isFetching ? t("store.refreshing") : t("home.refreshProducts")}
-                </button>
-                <Link
-                  to="/store"
-                  className="inline-flex items-center gap-1 rounded-full border border-border/60 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-pearl/80 transition hover:text-pearl"
-                >
-                  {t("home.browseStore")}
-                </Link>
-              </div>
-            </div>
-          )}
-        </>
-      )}
+      {/* Store products — real public store data (names, photos, prices, availability) */}
+      <HomeStoreProducts initialProducts={storeProducts} />
 
       {/* Explore clubs — compact module */}
       {clubs.length > 0 && (
