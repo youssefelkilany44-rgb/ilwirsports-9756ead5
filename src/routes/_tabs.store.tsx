@@ -153,19 +153,19 @@ export const Route = createFileRoute("/_tabs/store")({
         {
           name: "description",
           content:
-            "Preorder the ILWIR Obsidian Energy flagship — Signal Jersey, Match Kit and Complete Player System — plus Momentum, Ascend and Relentless XP power-ups. Built for players who carry more than a number.",
+            "Preorder the ILWIR Obsidian Energy flagship — Signal Jersey, Match Kit and Complete Player System. Built for players who carry more than a number.",
         },
         {
           name: "keywords",
           content:
-            "ILWIR Obsidian Energy, Obsidian Energy preorder, football match kit Malaysia, Muslim sportswear, futsal kit, XP boost",
+            "ILWIR Obsidian Energy, Obsidian Energy preorder, football match kit Malaysia, Muslim sportswear, futsal kit",
         },
         { name: "robots", content: "index,follow" },
         { property: "og:title", content: "Official Store | ILWIR SPORTS" },
         {
           property: "og:description",
           content:
-            "Preorder the ILWIR Obsidian Energy flagship plus digital XP power-ups. Built for players who carry more than a number.",
+            "Preorder the ILWIR Obsidian Energy flagship. Built for players who carry more than a number.",
         },
         { property: "og:url", content: "https://ilwirsports.app/store" },
         { property: "og:type", content: "website" },
@@ -174,7 +174,7 @@ export const Route = createFileRoute("/_tabs/store")({
         { name: "twitter:title", content: "Official Store | ILWIR SPORTS" },
         {
           name: "twitter:description",
-          content: "ILWIR Obsidian Energy preorder flagship, plus Momentum, Ascend and Relentless XP power-ups.",
+          content: "ILWIR Obsidian Energy preorder flagship, plus free Islamic sports guides.",
         },
       ],
       links: [{ rel: "canonical", href: "https://ilwirsports.app/store" }],
@@ -186,7 +186,7 @@ export const Route = createFileRoute("/_tabs/store")({
             "@type": "CollectionPage",
             name: "Official Store",
             url: "https://ilwirsports.app/store",
-            description: "Preorder the ILWIR Obsidian Energy flagship, plus digital XP power-ups and free Islamic sports guides.",
+            description: "Preorder the ILWIR Obsidian Energy flagship, plus free Islamic sports guides.",
             inLanguage: "en",
             isPartOf: {
               "@type": "WebSite",
