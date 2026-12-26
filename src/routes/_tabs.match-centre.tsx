@@ -28,7 +28,7 @@ import {
   viewingBroadcasterName,
   viewingCountryName,
   viewingCountriesFor,
-  viewingEntriesForCountry,
+  viewingDirectoryEntriesForCountry,
   viewingEntryCompetitionName,
   viewingLinkLabel,
   viewingLiveWatchLinks,
@@ -417,7 +417,11 @@ function WhereToWatchSection({
   lang: Lang;
 }) {
   const countries = viewingCountriesFor(entries);
-  const countryEntries = viewingEntriesForCountry(entries, selectedCountry);
+  const countryEntries = viewingDirectoryEntriesForCountry(
+    entries,
+    selectedCountry,
+    matches,
+  );
 
   return (
     <section className="mt-6 px-5" aria-labelledby="where-to-watch-heading">
