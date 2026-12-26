@@ -2,6 +2,9 @@ name: tmp-light-rev4
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feat/store-light-theme-rev4
 
 permissions:
   contents: write
