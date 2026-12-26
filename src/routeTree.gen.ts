@@ -142,6 +142,7 @@ import { Route as AdminInviteAnalyticsRouteImport } from './routes/admin.invite-
 import { Route as AdminInviteTokensRouteImport } from './routes/admin.invite-tokens'
 import { Route as AdminLeaguesRouteImport } from './routes/admin.leagues'
 import { Route as AdminLoginRouteImport } from './routes/admin.login'
+import { Route as AdminMatchViewingRouteImport } from './routes/admin.match-viewing'
 import { Route as AdminMembershipsRouteImport } from './routes/admin.memberships'
 import { Route as AdminMosqueMetricsRouteImport } from './routes/admin.mosque-metrics'
 import { Route as AdminMvpRouteImport } from './routes/admin.mvp'
@@ -1136,6 +1137,11 @@ const AdminLeaguesRoute = AdminLeaguesRouteImport.update({
 const AdminLoginRoute = AdminLoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminMatchViewingRoute = AdminMatchViewingRouteImport.update({
+  id: '/match-viewing',
+  path: '/match-viewing',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminMembershipsRoute = AdminMembershipsRouteImport.update({
@@ -2987,6 +2993,7 @@ export interface FileRoutesByFullPath {
   '/admin/invite-tokens': typeof AdminInviteTokensRoute
   '/admin/leagues': typeof AdminLeaguesRouteWithChildren
   '/admin/login': typeof AdminLoginRoute
+  '/admin/match-viewing': typeof AdminMatchViewingRoute
   '/admin/memberships': typeof AdminMembershipsRoute
   '/admin/mosque-metrics': typeof AdminMosqueMetricsRoute
   '/admin/mvp': typeof AdminMvpRoute
@@ -3439,6 +3446,7 @@ export interface FileRoutesByTo {
   '/admin/invite-analytics': typeof AdminInviteAnalyticsRoute
   '/admin/invite-tokens': typeof AdminInviteTokensRoute
   '/admin/login': typeof AdminLoginRoute
+  '/admin/match-viewing': typeof AdminMatchViewingRoute
   '/admin/memberships': typeof AdminMembershipsRoute
   '/admin/mosque-metrics': typeof AdminMosqueMetricsRoute
   '/admin/mvp': typeof AdminMvpRoute
@@ -3896,6 +3904,7 @@ export interface FileRoutesById {
   '/admin/invite-tokens': typeof AdminInviteTokensRoute
   '/admin/leagues': typeof AdminLeaguesRouteWithChildren
   '/admin/login': typeof AdminLoginRoute
+  '/admin/match-viewing': typeof AdminMatchViewingRoute
   '/admin/memberships': typeof AdminMembershipsRoute
   '/admin/mosque-metrics': typeof AdminMosqueMetricsRoute
   '/admin/mvp': typeof AdminMvpRoute
@@ -4355,6 +4364,7 @@ export interface FileRouteTypes {
     | '/admin/invite-tokens'
     | '/admin/leagues'
     | '/admin/login'
+    | '/admin/match-viewing'
     | '/admin/memberships'
     | '/admin/mosque-metrics'
     | '/admin/mvp'
@@ -4806,6 +4816,7 @@ export interface FileRouteTypes {
     | '/admin/invite-analytics'
     | '/admin/invite-tokens'
     | '/admin/login'
+    | '/admin/match-viewing'
     | '/admin/memberships'
     | '/admin/mosque-metrics'
     | '/admin/mvp'
@@ -5261,6 +5272,7 @@ export interface FileRouteTypes {
     | '/admin/invite-tokens'
     | '/admin/leagues'
     | '/admin/login'
+    | '/admin/match-viewing'
     | '/admin/memberships'
     | '/admin/mosque-metrics'
     | '/admin/mvp'
@@ -6770,6 +6782,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/admin/login'
       preLoaderRoute: typeof AdminLoginRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/match-viewing': {
+      id: '/admin/match-viewing'
+      path: '/match-viewing'
+      fullPath: '/admin/match-viewing'
+      preLoaderRoute: typeof AdminMatchViewingRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/memberships': {
@@ -9339,6 +9358,7 @@ interface AdminRouteChildren {
   AdminInviteTokensRoute: typeof AdminInviteTokensRoute
   AdminLeaguesRoute: typeof AdminLeaguesRouteWithChildren
   AdminLoginRoute: typeof AdminLoginRoute
+  AdminMatchViewingRoute: typeof AdminMatchViewingRoute
   AdminMembershipsRoute: typeof AdminMembershipsRoute
   AdminMosqueMetricsRoute: typeof AdminMosqueMetricsRoute
   AdminMvpRoute: typeof AdminMvpRoute
@@ -9432,6 +9452,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminInviteTokensRoute: AdminInviteTokensRoute,
   AdminLeaguesRoute: AdminLeaguesRouteWithChildren,
   AdminLoginRoute: AdminLoginRoute,
+  AdminMatchViewingRoute: AdminMatchViewingRoute,
   AdminMembershipsRoute: AdminMembershipsRoute,
   AdminMosqueMetricsRoute: AdminMosqueMetricsRoute,
   AdminMvpRoute: AdminMvpRoute,

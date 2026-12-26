@@ -1,10 +1,19 @@
 import { useCallback, useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, CalendarDays, Clock, MapPin, RefreshCw } from "lucide-react";
+import {
+  ArrowLeft,
+  CalendarDays,
+  Clock,
+  ExternalLink,
+  MapPin,
+  RefreshCw,
+  Tv,
+} from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { withDeadline, SSR_SESSION_DEADLINE_MS } from "@/lib/ssr-deadline";
 import { getMatchCentreData } from "@/lib/match-centre.functions";
+import { getMatchViewingDirectory } from "@/lib/match-viewing.functions";
 import {
   MATCH_CENTRE_COMPETITIONS,
   MATCH_CENTRE_SOURCE_NAME,
@@ -12,8 +21,24 @@ import {
   type MatchCentreMatch,
   type MatchCentrePayload,
 } from "@/lib/match-centre";
+import {
+  MATCH_VIEWING_LABELS,
+  defaultViewingCountryCode,
+  formatViewingCheckedDate,
+  viewingBroadcasterName,
+  viewingCountryName,
+  viewingCountriesFor,
+  viewingDirectoryEntriesForCountry,
+  viewingEntryCompetitionName,
+  viewingLinkLabel,
+  viewingLiveWatchLinks,
+  viewingPlatformName,
+  type MatchViewingEntry,
+} from "@/lib/match-viewing";
 
 type Lang = "en" | "ar";
+
+const VIEWING_STORAGE_KEY = "ilwir:match-viewing-country";
 
 const COPY: Record<Lang, Record<string, string>> = {
   en: {
@@ -43,6 +68,27 @@ const COPY: Record<Lang, Record<string, string>> = {
       "Fixtures and results come from TheSportsDB. They have not been verified against official competition sources — check the official competition channel before relying on them.",
     liveNote: "Live scores are not shown: there is no confirmed live data feed yet.",
     loading: "Loading match data…",
+    whereToWatchTitle: "Where to Watch",
+    whereToWatchSubtitle:
+      "Official broadcaster links for the viewing country you choose.",
+    whereToWatchIntro:
+      "ILWIR SPORTS does not stream matches, sells no subscriptions and links no unlicensed streams. Availability, channels and schedules are set by the broadcaster — check its official service before the match.",
+    viewingCountry: "Viewing country",
+    viewingCountryHint:
+      "Choose where you are watching from to see the official options for that country.",
+    viewingDirectoryLoading: "Loading the viewing directory…",
+    viewingDirectoryEmpty: "The viewing directory has no verified broadcaster links yet.",
+    viewingCountryEmpty: "No verified viewing links for this country yet.",
+    broadcaster: "Broadcaster",
+    country: "Country",
+    lastChecked: "Last checked",
+    competition: "Competition",
+    platform: "Platform",
+    specificMatch: "Specific match",
+    officialLinkNote: "Official broadcaster link",
+    viewingSubscriptionNote:
+      "Some matches may need the broadcaster's own registration or subscription; any payment is made with the broadcaster, not ILWIR SPORTS.",
+    watchMatchNote: "Verified link for this match",
   },
   ar: {
     title: "مركز المباريات",
@@ -71,6 +117,26 @@ const COPY: Record<Lang, Record<string, string>> = {
       "المباريات والنتائج من TheSportsDB، ولم تُتحقق مقابل المصادر الرسمية للمسابقات — راجع القناة الرسمية للمسابقة قبل الاعتماد عليها.",
     liveNote: "لا تُعرض النتائج المباشرة: لا يتوفر مصدر بيانات مباشر مؤكَّد بعد.",
     loading: "جارٍ تحميل بيانات المباريات…",
+    whereToWatchTitle: "أين تشاهد؟",
+    whereToWatchSubtitle: "روابط القنوات الناقلة الرسمية حسب بلد المشاهدة الذي تختاره.",
+    whereToWatchIntro:
+      "ILWIR SPORTS لا يبث المباريات، ولا يبيع أي اشتراكات، ولا يضع روابط بث غير رسمية. توفر القنوات ومواعيدها تحددها القناة الناقلة — راجع خدمتها الرسمية قبل المباراة.",
+    viewingCountry: "بلد المشاهدة",
+    viewingCountryHint:
+      "اختر بلد المشاهدة لعرض الخيارات الرسمية المتاحة له.",
+    viewingDirectoryLoading: "جارٍ تحميل دليل المشاهدة…",
+    viewingDirectoryEmpty: "لا يحتوي دليل المشاهدة على روابط قنوات موثّقة بعد.",
+    viewingCountryEmpty: "لا توجد روابط مشاهدة موثّقة لهذا البلد بعد.",
+    broadcaster: "القناة الناقلة",
+    country: "البلد",
+    lastChecked: "آخر تحقق",
+    competition: "المسابقة",
+    platform: "المنصة",
+    specificMatch: "مباراة محددة",
+    officialLinkNote: "رابط القناة الرسمية",
+    viewingSubscriptionNote:
+      "قد تتطلب بعض المباريات تسجيلًا أو اشتراكًا عبر القناة الناقلة نفسها؛ والدفع يتم مع القناة وليس مع ILWIR SPORTS.",
+    watchMatchNote: "رابط موثّق لهذه المباراة",
   },
 };
 
@@ -81,20 +147,30 @@ export const Route = createFileRoute("/_tabs/match-centre")({
       {
         name: "description",
         content:
-          "Upcoming fixtures and recent results for the Egyptian Premier League, Egypt League Cup, CAF Champions League and Africa Cup of Nations. Source: TheSportsDB, with the last-updated time shown.",
+          "Upcoming fixtures and recent results for the Egyptian Premier League, Egypt League Cup, CAF Champions League and Africa Cup of Nations. Source: TheSportsDB, with the last-updated time shown and official Where to Watch links.",
       },
       { property: "og:title", content: "Match Centre — Fixtures & Results | ILWIR SPORTS" },
       { property: "og:url", content: "https://ilwirsports.app/match-centre" },
     ],
     links: [{ rel: "canonical", href: "https://ilwirsports.app/match-centre" }],
   }),
-  loader: async () =>
-    withDeadline(
-      getMatchCentreData().catch(() => null),
-      SSR_SESSION_DEADLINE_MS,
-      null,
-      "match-centre data",
-    ),
+  loader: async () => {
+    const [payload, viewing] = await Promise.all([
+      withDeadline(
+        getMatchCentreData().catch(() => null),
+        SSR_SESSION_DEADLINE_MS,
+        null,
+        "match-centre data",
+      ),
+      withDeadline(
+        getMatchViewingDirectory().catch(() => null),
+        SSR_SESSION_DEADLINE_MS,
+        null,
+        "match viewing directory",
+      ),
+    ]);
+    return { payload, viewing };
+  },
   component: MatchCentrePage,
 });
 
@@ -183,16 +259,49 @@ function MatchMeta({
   );
 }
 
+function ViewingAnchor({
+  entry,
+  lang,
+  note,
+}: {
+  entry: MatchViewingEntry;
+  lang: Lang;
+  note?: string;
+}) {
+  const label = viewingLinkLabel(entry, lang);
+  return (
+    <div className="mt-3">
+      <a
+        href={entry.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={label}
+        className="inline-flex min-h-11 items-center gap-2 rounded-full border border-emerald-core/50 bg-emerald-core/15 px-4 text-[12px] font-bold text-emerald-glow transition-colors hover:bg-emerald-core/25"
+      >
+        <Tv className="h-3.5 w-3.5" aria-hidden="true" />
+        <span>{label}</span>
+        <ExternalLink className="h-3 w-3" aria-hidden="true" />
+      </a>
+      {note ? <p className="mt-1.5 text-[11px] text-mist">{note}</p> : null}
+    </div>
+  );
+}
+
 function MatchCard({
   match,
   c,
   lang,
+  viewing,
+  viewingCountry,
 }: {
   match: MatchCentreMatch;
   c: Record<string, string>;
   lang: Lang;
+  viewing: MatchViewingEntry[];
+  viewingCountry: string;
 }) {
   const finished = match.status === "finished";
+  const liveLinks = viewingLiveWatchLinks(viewing, match, viewingCountry);
   return (
     <li className="rounded-2xl border border-border/60 bg-card/60 p-4">
       <div className="flex flex-wrap items-center gap-2 text-[11px] text-mist">
@@ -228,6 +337,19 @@ function MatchCard({
       <div className="mt-2">
         <MatchMeta match={match} c={c} lang={lang} />
       </div>
+
+      {liveLinks.length > 0 ? (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {liveLinks.map((entry) => (
+            <ViewingAnchor
+              key={entry.id}
+              entry={entry}
+              lang={lang}
+              note={`${viewingBroadcasterName(entry, lang)} · ${viewingCountryName(entry, lang)} · ${c.lastChecked}: ${formatViewingCheckedDate(entry.last_checked_on, lang)}`}
+            />
+          ))}
+        </div>
+      ) : null}
     </li>
   );
 }
@@ -238,12 +360,16 @@ function MatchList({
   matches,
   c,
   lang,
+  viewing,
+  viewingCountry,
 }: {
   title: string;
   emptyText: string;
   matches: MatchCentreMatch[];
   c: Record<string, string>;
   lang: Lang;
+  viewing: MatchViewingEntry[];
+  viewingCountry: string;
 }) {
   return (
     <section className="mt-6 px-5">
@@ -258,10 +384,188 @@ function MatchList({
       ) : (
         <ul className="mt-3 grid list-none gap-3 p-0">
           {matches.map((match) => (
-            <MatchCard key={match.id} match={match} c={c} lang={lang} />
+            <MatchCard
+              key={match.id}
+              match={match}
+              c={c}
+              lang={lang}
+              viewing={viewing}
+              viewingCountry={viewingCountry}
+            />
           ))}
         </ul>
       )}
+    </section>
+  );
+}
+
+function WhereToWatchSection({
+  entries,
+  viewingLoaded,
+  selectedCountry,
+  onSelectCountry,
+  matches,
+  c,
+  lang,
+}: {
+  entries: MatchViewingEntry[];
+  viewingLoaded: boolean;
+  selectedCountry: string;
+  onSelectCountry: (code: string) => void;
+  matches: MatchCentreMatch[];
+  c: Record<string, string>;
+  lang: Lang;
+}) {
+  const countries = viewingCountriesFor(entries);
+  const countryEntries = viewingDirectoryEntriesForCountry(
+    entries,
+    selectedCountry,
+    matches,
+  );
+
+  return (
+    <section className="mt-6 px-5" aria-labelledby="where-to-watch-heading">
+      <h2
+        id="where-to-watch-heading"
+        className="flex items-center gap-2 font-display text-lg font-bold text-pearl"
+      >
+        <span aria-hidden="true" className="block h-4 w-1 rounded-full bg-gold" />
+        {c.whereToWatchTitle}
+      </h2>
+      <p className="mt-1 text-sm text-mist">{c.whereToWatchSubtitle}</p>
+      <p className="mt-2 rounded-2xl border border-border/60 bg-card/40 px-4 py-3 text-[12.5px] leading-relaxed text-mist">
+        {c.whereToWatchIntro}
+      </p>
+
+      {countries.length > 0 ? (
+        <div className="mt-3">
+          <p className="text-[11.5px] font-semibold text-mist">{c.viewingCountry}</p>
+          <div
+            className="mt-2 flex flex-wrap gap-2"
+            role="group"
+            aria-label={c.viewingCountry}
+          >
+            {countries.map((country) => {
+              const active = country.code === selectedCountry;
+              return (
+                <button
+                  key={country.code}
+                  type="button"
+                  onClick={() => onSelectCountry(country.code)}
+                  aria-pressed={active}
+                  className={
+                    active
+                      ? "min-h-11 rounded-full border border-emerald-core/60 bg-emerald-core/20 px-4 text-[12px] font-bold text-pearl"
+                      : "min-h-11 rounded-full border border-border/60 bg-card/40 px-4 text-[12px] font-semibold text-mist hover:text-pearl"
+                  }
+                >
+                  {country.name[lang]}
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-2 text-[11.5px] text-mist">{c.viewingCountryHint}</p>
+        </div>
+      ) : null}
+
+      {!viewingLoaded ? (
+        <p className="mt-3 text-sm text-mist" role="status">
+          {c.viewingDirectoryLoading}
+        </p>
+      ) : countries.length === 0 ? (
+        <p className="mt-3 rounded-2xl border border-border/60 bg-card/40 px-4 py-3 text-sm text-mist">
+          {c.viewingDirectoryEmpty}
+        </p>
+      ) : countryEntries.length === 0 ? (
+        <p className="mt-3 rounded-2xl border border-border/60 bg-card/40 px-4 py-3 text-sm text-mist">
+          {c.viewingCountryEmpty}
+        </p>
+      ) : (
+        <ul className="mt-3 grid list-none gap-3 p-0">
+          {countryEntries.map((entry) => {
+            const competitionName = viewingEntryCompetitionName(entry, lang);
+            const platform = viewingPlatformName(entry, lang);
+            const match = entry.match_id
+              ? matches.find((candidate) => candidate.id === entry.match_id)
+              : null;
+            const isLiveEvent = entry.link_kind === "live_event";
+            return (
+              <li
+                key={entry.id}
+                className="rounded-2xl border border-border/60 bg-card/60 p-4"
+              >
+                <div className="flex flex-wrap items-center gap-2 text-[11px] text-mist">
+                  <span className="rounded-full border border-emerald-core/40 bg-emerald-core/10 px-2 py-0.5 font-semibold text-emerald-glow">
+                    {viewingBroadcasterName(entry, lang)}
+                  </span>
+                  {competitionName ? (
+                    <span>
+                      {c.competition}: {competitionName}
+                    </span>
+                  ) : null}
+                  {isLiveEvent ? (
+                    <span className="rounded-full border border-gold/40 bg-gold/10 px-2 py-0.5 font-semibold text-gold">
+                      {MATCH_VIEWING_LABELS.watchMatch[lang]}
+                    </span>
+                  ) : null}
+                </div>
+                <p className="mt-2 text-[15px] font-bold leading-snug text-pearl">
+                  {viewingBroadcasterName(entry, lang)}
+                  {platform ? (
+                    <span className="ms-2 text-[12px] font-semibold text-mist">
+                      · {platform}
+                    </span>
+                  ) : null}
+                </p>
+                <dl className="mt-2 grid grid-cols-1 gap-1 text-[12px] text-mist sm:grid-cols-2">
+                  <div>
+                    <dt className="inline">{c.broadcaster}: </dt>
+                    <dd className="inline text-pearl">
+                      {viewingBroadcasterName(entry, lang)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="inline">{c.country}: </dt>
+                    <dd className="inline text-pearl">
+                      {viewingCountryName(entry, lang)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="inline">{c.lastChecked}: </dt>
+                    <dd className="inline text-pearl">
+                      <time dateTime={entry.last_checked_on}>
+                        {formatViewingCheckedDate(entry.last_checked_on, lang)}
+                      </time>
+                    </dd>
+                  </div>
+                  {platform ? (
+                    <div>
+                      <dt className="inline">{c.platform}: </dt>
+                      <dd className="inline text-pearl">{platform}</dd>
+                    </div>
+                  ) : null}
+                </dl>
+                {isLiveEvent ? (
+                  <p className="mt-2 text-[12px] text-pearl">
+                    {match
+                      ? `${match.homeTeam} ${c.vs} ${match.awayTeam}`
+                      : c.specificMatch}
+                  </p>
+                ) : null}
+                <ViewingAnchor
+                  entry={entry}
+                  lang={lang}
+                  note={isLiveEvent ? c.watchMatchNote : c.officialLinkNote}
+                />
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      <p className="mt-3 text-[11.5px] leading-relaxed text-mist">
+        {c.viewingSubscriptionNote}
+      </p>
     </section>
   );
 }
@@ -270,10 +574,22 @@ function MatchCentrePage() {
   const { locale, setLocale } = useI18n();
   const lang: Lang = locale === "ar" ? "ar" : "en";
   const c = COPY[lang];
-  const loaderPayload = Route.useLoaderData() as MatchCentrePayload | null | undefined;
-  const [payload, setPayload] = useState<MatchCentrePayload | null>(loaderPayload ?? null);
+  const loaderData = Route.useLoaderData() as
+    | {
+        payload: MatchCentrePayload | null;
+        viewing: MatchViewingEntry[] | null;
+      }
+    | null
+    | undefined;
+  const loaderPayload = loaderData?.payload ?? null;
+  const loaderViewing = Array.isArray(loaderData?.viewing) ? loaderData!.viewing : null;
+  const [payload, setPayload] = useState<MatchCentrePayload | null>(loaderPayload);
   const [loading, setLoading] = useState(!loaderPayload);
+  const [viewing, setViewing] = useState<MatchViewingEntry[]>(loaderViewing ?? []);
+  const [viewingLoaded, setViewingLoaded] = useState(loaderViewing !== null);
+  const [viewingCountry, setViewingCountry] = useState("");
   const fetchMatchCentre = useServerFn(getMatchCentreData);
+  const fetchViewingDirectory = useServerFn(getMatchViewingDirectory);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -302,6 +618,54 @@ function MatchCentrePage() {
     if (loaderPayload) return;
     void load();
   }, [loaderPayload, load]);
+
+  useEffect(() => {
+    if (viewingLoaded) return;
+    let cancelled = false;
+    fetchViewingDirectory()
+      .then((rows) => {
+        if (cancelled) return;
+        setViewing(Array.isArray(rows) ? rows : []);
+        setViewingLoaded(true);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setViewing([]);
+        setViewingLoaded(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [viewingLoaded, fetchViewingDirectory]);
+
+  const viewingCountries = viewingCountriesFor(viewing);
+  const activeViewingCountry =
+    viewingCountry ||
+    defaultViewingCountryCode(viewing) ||
+    viewingCountries[0]?.code ||
+    "";
+
+  useEffect(() => {
+    if (viewingCountries.length === 0) return;
+    let saved = "";
+    try {
+      saved = window.localStorage.getItem(VIEWING_STORAGE_KEY) ?? "";
+    } catch {
+      saved = "";
+    }
+    if (saved && viewingCountries.some((country) => country.code === saved)) {
+      setViewingCountry((current) => current || saved);
+    }
+  }, [viewingCountries]);
+
+  const chooseViewingCountry = useCallback((code: string) => {
+    setViewingCountry(code);
+    try {
+      window.localStorage.setItem(VIEWING_STORAGE_KEY, code);
+    } catch {
+      // storage unavailable: selection still applies for this page view
+    }
+  }, []);
 
   const upcoming = payload?.upcoming ?? [];
   const results = payload?.results ?? [];
@@ -419,6 +783,8 @@ function MatchCentrePage() {
             matches={upcoming}
             c={c}
             lang={lang}
+            viewing={viewing}
+            viewingCountry={activeViewingCountry}
           />
           <MatchList
             title={c.resultsTitle}
@@ -426,24 +792,36 @@ function MatchCentrePage() {
             matches={results}
             c={c}
             lang={lang}
+            viewing={viewing}
+            viewingCountry={activeViewingCountry}
           />
-
-          {missingCompetitions.length > 0 && !loading ? (
-            <section className="mt-6 px-5">
-              <p className="text-[11.5px] text-mist">{c.missingTitle}</p>
-              <ul className="mt-2 flex list-none flex-wrap gap-2 p-0">
-                {missingCompetitions.map((comp) => (
-                  <li
-                    key={comp.id}
-                    className="rounded-full border border-border/60 bg-card/40 px-3 py-1 text-[12px] text-pearl"
-                  >
-                    {comp.name[lang]}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
         </>
+      ) : null}
+
+      <WhereToWatchSection
+        entries={viewing}
+        viewingLoaded={viewingLoaded}
+        selectedCountry={activeViewingCountry}
+        onSelectCountry={chooseViewingCountry}
+        matches={[...upcoming, ...results]}
+        c={c}
+        lang={lang}
+      />
+
+      {missingCompetitions.length > 0 && !loading ? (
+        <section className="mt-6 px-5">
+          <p className="text-[11.5px] text-mist">{c.missingTitle}</p>
+          <ul className="mt-2 flex list-none flex-wrap gap-2 p-0">
+            {missingCompetitions.map((comp) => (
+              <li
+                key={comp.id}
+                className="rounded-full border border-border/60 bg-card/40 px-3 py-1 text-[12px] text-pearl"
+              >
+                {comp.name[lang]}
+              </li>
+            ))}
+          </ul>
+        </section>
       ) : null}
 
       <footer className="mt-8 grid gap-2 px-5 text-[11.5px] leading-relaxed text-mist">
