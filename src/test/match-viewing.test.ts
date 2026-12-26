@@ -4,6 +4,7 @@ import {
   defaultViewingCountryCode,
   formatViewingCheckedDate,
   viewingCountriesFor,
+  viewingDirectoryEntriesForCountry,
   viewingEntriesForCountry,
   viewingLinkLabel,
   viewingLiveWatchLinks,
@@ -126,6 +127,19 @@ describe("watch match links", () => {
     expect(viewingLiveWatchLinks(rows, upcomingMatch, "EG")).toEqual([]);
     const live = entry({ ...base, id: "live" });
     expect(viewingLiveWatchLinks([live], finishedMatch, "EG")).toEqual([]);
+  });
+
+  it("hides stale live_event rows from the public directory instead of showing Watch match", () => {
+    const channel = entry({ id: "channel" });
+    const live = entry({ id: "live", link_kind: "live_event", match_id: "2561191" });
+    const stale = entry({ id: "stale", link_kind: "live_event", match_id: "999" });
+    const rows = [channel, live, stale];
+    expect(
+      viewingDirectoryEntriesForCountry(rows, "EG", [upcomingMatch]).map((row) => row.id),
+    ).toEqual(["channel", "live"]);
+    expect(
+      viewingDirectoryEntriesForCountry(rows, "EG", [finishedMatch]).map((row) => row.id),
+    ).toEqual(["channel"]);
   });
 });
 

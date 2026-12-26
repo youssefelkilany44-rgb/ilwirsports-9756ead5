@@ -117,6 +117,28 @@ export function viewingLiveWatchLinks(
   );
 }
 
+/**
+ * Country entries for the public directory section. General channel rows are
+ * always included; a live_event row is included only while it passes the
+ * exact same fixture eligibility check as the match-card "Watch match" button
+ * (verified + active, selected country, matching upcoming fixture). A stale
+ * live_event row for a finished or unknown match is hidden instead of
+ * advertising a Watch match link.
+ */
+export function viewingDirectoryEntriesForCountry(
+  entries: readonly MatchViewingEntry[],
+  countryCode: string,
+  matches: readonly Pick<MatchCentreMatch, "id" | "competitionId" | "status">[],
+): MatchViewingEntry[] {
+  const code = countryCode.trim().toUpperCase();
+  return viewingEntriesForCountry(entries, code).filter((entry) => {
+    if (entry.link_kind !== "live_event") return true;
+    return matches.some(
+      (match) => viewingLiveWatchLinks([entry], match, code).length > 0,
+    );
+  });
+}
+
 export function viewingEntryCompetitionName(
   entry: Pick<MatchViewingEntry, "competition_id">,
   lang: MatchViewingLang,
