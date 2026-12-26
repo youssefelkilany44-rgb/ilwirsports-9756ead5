@@ -16,6 +16,7 @@ export function isPublicTabPath(pathname: string): boolean {
     pathname === "/store" ||
     pathname.startsWith("/product/") ||
     pathname === "/sessions" ||
+    pathname === "/match-centre" ||
     pathname.startsWith("/sessions/") ||
     pathname === "/clubs" ||
     // FR-016-33: guests see the public library + FAQ; worship data stays
@@ -68,6 +69,7 @@ export function isBrowseWithoutOnboardingPath(pathname: string): boolean {
   return (
     isCommerceBrowsePath(path) ||
     path === "/sessions" ||
+    path === "/match-centre" ||
     path.startsWith("/sessions/") ||
     // The account page is the one place a half-finished profile can still
     // reach its own settings and sign out. Gating it dropped a signed-in
