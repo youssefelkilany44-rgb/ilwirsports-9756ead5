@@ -14,6 +14,8 @@ import { Route as SportCityRouteImport } from './routes/$sportCity'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as TabsRouteImport } from './routes/_tabs'
 import { Route as AboutRouteImport } from './routes/about'
+import { Route as SuppliersRouteImport } from './routes/suppliers'
+import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as ArenaRouteImport } from './routes/arena'
 import { Route as AskIlwirRouteImport } from './routes/ask-ilwir'
@@ -484,6 +486,16 @@ const TabsRoute = TabsRouteImport.update({
 const AboutRoute = AboutRouteImport.update({
   id: '/about',
   path: '/about',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SuppliersRoute = SuppliersRouteImport.update({
+  id: '/suppliers',
+  path: '/suppliers',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WelcomeRoute = WelcomeRouteImport.update({
+  id: '/welcome',
+  path: '/welcome',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminRoute = AdminRouteImport.update({
@@ -2844,6 +2856,8 @@ export interface FileRoutesByFullPath {
   '/$locale': typeof LocaleRouteWithChildren
   '/$sportCity': typeof SportCityRoute
   '/about': typeof AboutRoute
+  '/suppliers': typeof SuppliersRoute
+  '/welcome': typeof WelcomeRoute
   '/admin': typeof AdminRouteWithChildren
   '/arena': typeof ArenaRoute
   '/ask-ilwir': typeof AskIlwirRouteWithChildren
@@ -3296,6 +3310,8 @@ export interface FileRoutesByTo {
   '/': typeof TabsIndexRoute
   '/$sportCity': typeof SportCityRoute
   '/about': typeof AboutRoute
+  '/suppliers': typeof SuppliersRoute
+  '/welcome': typeof WelcomeRoute
   '/arena': typeof ArenaRoute
   '/ask-ilwir': typeof AskIlwirRouteWithChildren
   '/badminton-kuala-lumpur': typeof BadmintonKualaLumpurRoute
@@ -3747,6 +3763,8 @@ export interface FileRoutesById {
   '/$sportCity': typeof SportCityRoute
   '/_tabs': typeof TabsRouteWithChildren
   '/about': typeof AboutRoute
+  '/suppliers': typeof SuppliersRoute
+  '/welcome': typeof WelcomeRoute
   '/admin': typeof AdminRouteWithChildren
   '/arena': typeof ArenaRoute
   '/ask-ilwir': typeof AskIlwirRouteWithChildren
@@ -4203,6 +4221,8 @@ export interface FileRouteTypes {
     | '/$locale'
     | '/$sportCity'
     | '/about'
+    | '/suppliers'
+    | '/welcome'
     | '/admin'
     | '/arena'
     | '/ask-ilwir'
@@ -4654,6 +4674,8 @@ export interface FileRouteTypes {
     | '/'
     | '/$sportCity'
     | '/about'
+    | '/suppliers'
+    | '/welcome'
     | '/arena'
     | '/ask-ilwir'
     | '/badminton-kuala-lumpur'
@@ -5103,6 +5125,8 @@ export interface FileRouteTypes {
     | '/$sportCity'
     | '/_tabs'
     | '/about'
+    | '/suppliers'
+    | '/welcome'
     | '/admin'
     | '/arena'
     | '/ask-ilwir'
@@ -5558,6 +5582,8 @@ export interface RootRouteChildren {
   SportCityRoute: typeof SportCityRoute
   TabsRoute: typeof TabsRouteWithChildren
   AboutRoute: typeof AboutRoute
+  SuppliersRoute: typeof SuppliersRoute
+  WelcomeRoute: typeof WelcomeRoute
   AdminRoute: typeof AdminRouteWithChildren
   ArenaRoute: typeof ArenaRoute
   AskIlwirRoute: typeof AskIlwirRouteWithChildren
@@ -5836,6 +5862,20 @@ declare module '@tanstack/react-router' {
       path: '/about'
       fullPath: '/about'
       preLoaderRoute: typeof AboutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/suppliers': {
+      id: '/suppliers'
+      path: '/suppliers'
+      fullPath: '/suppliers'
+      preLoaderRoute: typeof SuppliersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/welcome': {
+      id: '/welcome'
+      path: '/welcome'
+      fullPath: '/welcome'
+      preLoaderRoute: typeof WelcomeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin': {
@@ -9702,6 +9742,8 @@ const rootRouteChildren: RootRouteChildren = {
   SportCityRoute: SportCityRoute,
   TabsRoute: TabsRouteWithChildren,
   AboutRoute: AboutRoute,
+  SuppliersRoute: SuppliersRoute,
+  WelcomeRoute: WelcomeRoute,
   AdminRoute: AdminRouteWithChildren,
   ArenaRoute: ArenaRoute,
   AskIlwirRoute: AskIlwirRouteWithChildren,

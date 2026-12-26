@@ -93,6 +93,8 @@ export const STATIC_PAGE_ENTRIES: SitemapEntry[] = [
     priority: "0.8",
   })),
   { path: "/about", changefreq: "monthly", priority: "0.6" },
+  { path: "/welcome", changefreq: "weekly", priority: "0.8" },
+  { path: "/suppliers", changefreq: "monthly", priority: "0.6" },
   { path: "/contact", changefreq: "monthly", priority: "0.5" },
   // Trust pages (T101). Low priority, but they must be crawlable: an
   // unindexable legal page is indistinguishable from a missing one.

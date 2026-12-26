@@ -202,8 +202,9 @@ describe("PDP Shipping Estimate", () => {
 
     // Default regions
     expect(estimateBlock.textContent).toContain("Shipping Estimate");
-    expect(estimateBlock.textContent).toContain("Malaysia: Ships in 7–14 days");
-    expect(estimateBlock.textContent).toContain("SEA (Singapore, Indonesia, Thailand, Brunei): Ships in 7–14 days");
+    expect(estimateBlock.textContent).toContain(
+      "Preparation and delivery time not confirmed yet — contact us for an estimate before ordering.",
+    );
     expect(estimateBlock.textContent).toContain("International shipping calculated at checkout");
   });
 
@@ -218,8 +219,10 @@ describe("PDP Shipping Estimate", () => {
     renderProductDetail(productWithCustom);
 
     const estimateBlock = screen.getByTestId("pdp-shipping-estimate");
-    expect(estimateBlock.textContent).toContain("Shipping: Express courier 2–4 days");
-    expect(estimateBlock.textContent).not.toContain("Malaysia: Ships in 7–14 days");
+    expect(estimateBlock.textContent).toContain(
+      "Preparation and delivery time not confirmed yet — contact us for an estimate before ordering.",
+    );
+    expect(estimateBlock.textContent).not.toContain("Express courier 2–4 days");
   });
 
   it("ignores malformed metadata.shipping and safely falls back to defaults", () => {
@@ -233,7 +236,9 @@ describe("PDP Shipping Estimate", () => {
     renderProductDetail(productWithMalformed);
 
     const estimateBlock = screen.getByTestId("pdp-shipping-estimate");
-    expect(estimateBlock.textContent).toContain("Malaysia: Ships in 7–14 days");
+    expect(estimateBlock.textContent).toContain(
+      "Preparation and delivery time not confirmed yet — contact us for an estimate before ordering.",
+    );
     expect(estimateBlock.textContent).toContain("International shipping calculated at checkout");
   });
 
