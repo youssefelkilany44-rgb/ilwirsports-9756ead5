@@ -123,13 +123,15 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
   }, []);
 
   const products = useMemo(() => data?.products ?? [], [data?.products]);
-  const storeFilters = useMemo(() => getStorefrontFilterOptions(products), [products]);
   // Digital XP Power-Ups get their own premium rail — split them out of the
   // physical grids so they never mix into the drop / catalog / search results.
   const isPowerUp = (p: StorefrontProduct) =>
     p.product_kind === "power_up" || !!(p.metadata as Record<string, unknown> | null)?.power_up;
   const powerUps = useMemo(() => products.filter(isPowerUp), [products]);
   const physical = useMemo(() => products.filter((p) => !isPowerUp(p)), [products]);
+  // Filter chips and counts describe the physical catalog only, so a category
+  // that only holds XP Power-Ups (now on /rewards) never shows a dead chip.
+  const storeFilters = useMemo(() => getStorefrontFilterOptions(physical), [physical]);
 
   const initialUrlC =
     typeof window !== "undefined"
