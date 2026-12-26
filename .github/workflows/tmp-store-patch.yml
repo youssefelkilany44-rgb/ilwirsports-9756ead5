@@ -1,0 +1,23 @@
+name: tmp store filter patch
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/store-filters-physical
+          fetch-depth: 0
+      - name: Apply patch
+        run: |
+          echo 'ZnJvbSBwYXRobGliIGltcG9ydCBQYXRoCnAgPSBQYXRoKCJzcmMvY29tcG9uZW50cy9zdG9yZS9TdG9yZWZyb250LnRzeCIpCnQgPSBwLnJlYWRfdGV4dCgpCm9sZF9hID0gJyAgY29uc3Qgc3RvcmVGaWx0ZXJzID0gdXNlTWVtbygoKSA9PiBnZXRTdG9yZWZyb250RmlsdGVyT3B0aW9ucyhwcm9kdWN0cyksIFtwcm9kdWN0c10pO1xuJwpvbGRfYiA9ICcgIGNvbnN0IHBoeXNpY2FsID0gdXNlTWVtbygoKSA9PiBwcm9kdWN0cy5maWx0ZXIoKHApID0+ICFpc1Bvd2VyVXAocCkpLCBbcHJvZHVjdHNdKTtcbicKYXNzZXJ0IG9sZF9hIGluIHQsICJhIG1pc3NpbmciCmFzc2VydCBvbGRfYiBpbiB0LCAiYiBtaXNzaW5nIgp0ID0gdC5yZXBsYWNlKG9sZF9hLCAnJywgMSkKbmV3ID0gb2xkX2IgKyAnICAvLyBGaWx0ZXIgY2hpcHMgYW5kIGNvdW50cyBkZXNjcmliZSB0aGUgcGh5c2ljYWwgY2F0YWxvZyBvbmx5LCBzbyBhIGNhdGVnb3J5XG4gIC8vIHRoYXQgb25seSBob2xkcyBYUCBQb3dlci1VcHMgKG5vdyBvbiAvcmV3YXJkcykgbmV2ZXIgc2hvd3MgYSBkZWFkIGNoaXAuXG4gIGNvbnN0IHN0b3JlRmlsdGVycyA9IHVzZU1lbW8oKCkgPT4gZ2V0U3RvcmVmcm9udEZpbHRlck9wdGlvbnMocGh5c2ljYWwpLCBbcGh5c2ljYWxdKTtcbicKdCA9IHQucmVwbGFjZShvbGRfYiwgbmV3LCAxKQpwLndyaXRlX3RleHQodCkKcHJpbnQoInBhdGNoZWQiKQo=' | base64 -d > /tmp/patch_store.py
+          python3 /tmp/patch_store.py
+      - name: Commit and push
+        run: |
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git config user.name 'github-actions[bot]'
+          git add -A
+          git commit -m 'fix(store): build filter chips from the physical catalog'
+          git push
