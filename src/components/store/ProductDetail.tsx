@@ -71,6 +71,7 @@ import { markPersonalizationLoginReturn, personalizationDraftKey } from "@/lib/p
 import { parseQuoteRefusal } from "@/lib/commerce-quote";
 import { BuyTrustStrip } from "./BuyTrustStrip";
 import { SUPPORTED_SHIPPING_COUNTRIES } from "@/lib/store-shipping";
+import { shippingUnconfirmedText } from "@/lib/shipping-wording";
 import { PublicFreeRewardOffer } from "./PublicFreeRewardOffer";
 import { TrustRow } from "./TrustRow";
 import { PillarGuaranteeCard } from "./PillarGuaranteeCard";
@@ -3860,49 +3861,24 @@ function TrustCluster() {
   );
 }
 
-/**
- * Validate and extract shipping configuration from product.metadata.shipping.
- * When present and valid string/object with estimate, returns custom text.
- * If absent or malformed, returns null so default region estimates are rendered.
- */
-function parseShippingMetadata(metadata: unknown): string | null {
-  if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return null;
-  const shipping = (metadata as Record<string, unknown>).shipping;
-  if (typeof shipping === "string" && shipping.trim().length > 0) {
-    return shipping.trim();
-  }
-  if (shipping && typeof shipping === "object" && !Array.isArray(shipping)) {
-    const s = shipping as Record<string, unknown>;
-    if (typeof s.estimate === "string" && s.estimate.trim().length > 0) {
-      return s.estimate.trim();
-    }
-    if (typeof s.text === "string" && s.text.trim().length > 0) {
-      return s.text.trim();
-    }
-  }
-  return null;
-}
-
-function ShippingEstimate({ metadata }: { metadata?: unknown }) {
-  const { t } = useI18n();
-  const customEstimate = parseShippingMetadata(metadata);
+function ShippingEstimate({ metadata: _metadata }: { metadata?: unknown }) {
+  const { t, locale } = useI18n();
 
   return (
     <div
       data-testid="pdp-shipping-estimate"
       className="mt-4 rounded-2xl border border-border/80 bg-card/50 p-3.5"
     >
-      <div className={customEstimate ? "flex flex-wrap items-center justify-between gap-x-4 gap-y-1" : undefined}>
-        <div className="flex items-center gap-2 text-xs font-semibold text-pearl">
-          <Truck className="h-3.5 w-3.5 text-amber-400" />
-          <span>{t("store.shipping.title")}</span>
-        </div>
-        {customEstimate && (
-          <p className="text-[11px] text-pearl/80">
-            {t("store.shipping.customPrefix", { estimate: customEstimate })}
-          </p>
-        )}
+      <div className="flex items-center gap-2 text-xs font-semibold text-pearl">
+        <Truck className="h-3.5 w-3.5 text-amber-400" />
+        <span>{t("store.shipping.title")}</span>
       </div>
+      <p
+        data-testid="pdp-shipping-unconfirmed"
+        className="mt-2 text-[11px] leading-relaxed text-pearl/80"
+      >
+        {shippingUnconfirmedText(locale)}
+      </p>
       <p data-testid="pdp-ships-to" className="mt-1.5 text-[11px] text-pearl/80">
         {t("store.shipping.shipsTo", {
           countries: SUPPORTED_SHIPPING_COUNTRIES.filter((c) => c.region !== "INTL")
@@ -3910,22 +3886,12 @@ function ShippingEstimate({ metadata }: { metadata?: unknown }) {
             .join(", "),
         })}
       </p>
-      {customEstimate ? null : (
-        <ul className="mt-2 space-y-1 text-[11px] text-pearl/80">
-          <li className="flex items-center gap-2">
-            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
-            <span>{t("store.shipping.malaysia")}</span>
-          </li>
-          <li className="flex items-center gap-2">
-            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
-            <span>{t("store.shipping.sea")}</span>
-          </li>
-          <li className="flex items-center gap-2">
-            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400" />
-            <span>{t("store.shipping.global")}</span>
-          </li>
-        </ul>
-      )}
+      <ul className="mt-2 space-y-1 text-[11px] text-pearl/80">
+        <li className="flex items-center gap-2">
+          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400" />
+          <span>{t("store.shipping.global")}</span>
+        </li>
+      </ul>
     </div>
   );
 }
