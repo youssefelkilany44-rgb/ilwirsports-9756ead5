@@ -55,6 +55,7 @@ import { ChampionCelebration } from "@/components/celebrate/ChampionCelebration"
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
+import { authBoot } from "@/lib/auth-boot";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { useAuth } from "@/lib/auth";
 import {
@@ -362,6 +363,20 @@ export const Route = createFileRoute("/sessions/$sessionId")({
       });
     }
     if (typeof window === "undefined") return;
+    // Public sessions are open to guests on client-side navigation too:
+    // tapping a card on /sessions must land on the public preview, not
+    // /login. Only private/club sessions keep the auth gate.
+    const signedIn = Boolean(
+      authBoot.getState().user || authBoot.hasOptimisticUser(),
+    );
+    if (!signedIn) {
+      const isPublic = await sessionIsPublic({
+        data: { id: params.sessionId },
+      }).catch(() => null);
+      // Only a definitive "not public" keeps the login wall; a failed
+      // probe lets the page render its own state (reads stay RLS-gated).
+      if (isPublic !== false) return;
+    }
     // T084 — the post-sign-in return target must carry the invite token,
     // otherwise an invited player signs in and lands on a session they are
     // no longer allowed to open.
