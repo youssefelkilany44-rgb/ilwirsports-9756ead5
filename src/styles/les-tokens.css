@@ -51,3 +51,30 @@
   /* display serif for product names, section titles, page H1 */
   --les-font-display: "Cormorant Garamond", "Playfair Display", Georgia, "Times New Roman", serif;
 }
+
+/* ILWIR STORE LIGHT (rev 4 follow-up) - dialog and overlay readability fixes.
+   The rev-4 overrides in styles.css (PR #606) drop gradient images and remap
+   bg-black/* to an opaque light tint. Two consequences on in-scope dialogs
+   (sandbox payment terminal, free-claim panel): the full-screen backdrop turns
+   opaque pale instead of dimming the page, and a panel whose surface came only
+   from a from-card/to-background gradient is left transparent, so its pale
+   emerald-50/100 text sits on a light canvas.
+   The doubled .ilwir-store-light selector outranks the single-class rev-4 rules
+   regardless of import order. Home page, the 7 tabs and dark mode untouched. */
+.ilwir-store-light.ilwir-store-light [class*="bg-black/"][class*="fixed"] {
+  background-color: rgb(10 18 15 / 72%) !important;
+}
+.ilwir-store-light.ilwir-store-light [class*="bg-gradient"][class*="from-card"],
+.ilwir-store-light.ilwir-store-light [class*="bg-gradient"][class*="to-background"],
+.ilwir-store-light.ilwir-store-light [class*="bg-linear"][class*="from-card"],
+.ilwir-store-light.ilwir-store-light [class*="bg-linear"][class*="to-background"] {
+  background-color: var(--ilwir-card) !important;
+}
+.ilwir-store-light.ilwir-store-light :where(
+  .text-emerald-50,
+  .text-emerald-100,
+  [class*="text-emerald-50/"],
+  [class*="text-emerald-100/"]
+) {
+  color: var(--ilwir-button) !important;
+}
