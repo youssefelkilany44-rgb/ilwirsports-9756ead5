@@ -40,6 +40,7 @@ import { useI18n } from "@/lib/i18n";
 import { resolveNextStep } from "@/lib/next-step";
 import { withTimeout } from "@/lib/timeout";
 import { CompletionScene } from "@/components/ui/ilwir/CompletionScene";
+import { EmailCodeSignIn } from "@/components/auth/EmailCodeSignIn";
 
 type Consents = { terms: boolean; privacy: boolean; guidelines: boolean };
 const EMPTY_CONSENTS: Consents = { terms: false, privacy: false, guidelines: false };
@@ -164,6 +165,7 @@ function LoginPage() {
   // Deep-link entry (/signup → ?tab=signup). Tab taps stay local state;
   // this only syncs inbound navigation (redirects, back/forward).
   const [tab, setTab] = useState<Tab>(search.tab ?? "signin");
+  const [emailCodeMode, setEmailCodeMode] = useState(false);
   useEffect(() => {
     if (search.tab === "signin" || search.tab === "signup") setTab(search.tab);
   }, [search.tab]);
@@ -207,12 +209,19 @@ function LoginPage() {
       err === "otp_expired" || /expired|already used|invalid or has expired/i.test(desc);
     const cancelled = !expired && (err === "access_denied" || /cancel/i.test(desc));
     const friendly = expired
-      ? "That confirmation link has expired or was already used. Request a new one and try again."
+      ? "That link has expired or was already used. Request a new one and try again."
       : cancelled
         ? "Sign-in was cancelled. You can try again anytime."
-        : err === "no_session"
-          ? "We couldn't establish a session. Please try again."
-          : desc || `Sign-in failed (${err}). Please try again.`;
+        : err === "timeout"
+          ? "Sign-in took too long. Check your connection and try again."
+          : err === "no_session" ||
+              err === "exchange_failed" ||
+              err === "verify_failed" ||
+              err === "session_failed"
+            ? "We couldn't finish signing you in. Please try again."
+            : err === "provider"
+              ? desc || "The sign-in provider didn't complete. Please try again."
+              : desc || `Sign-in failed (${err}). Please try again.`;
     setOauthError({ provider: lastProvider, message: friendly });
     track("auth.oauth_error" as any, { provider: lastProvider, code: err });
     // Clean the URL so refreshes don't re-trigger.
@@ -347,6 +356,18 @@ function LoginPage() {
     if (msg.includes("rate limit") || code === "over_request_rate_limit") {
       return { toast: "Too many attempts. Please wait a moment and try again." };
     }
+    if (msg.includes("provider is not enabled") || msg.includes("unsupported provider")) {
+      return { toast: "That sign-in method isn't available right now. Use email instead." };
+    }
+    if (msg.includes("redirect_uri") || msg.includes("redirect uri")) {
+      return { toast: "Sign-in is misconfigured right now. Please use email for the moment." };
+    }
+    if (msg.includes("access_denied") || msg.includes("cancelled") || msg.includes("canceled")) {
+      return { toast: "Sign-in was cancelled." };
+    }
+    if (code.includes("flow_state") || msg.includes("code verifier") || msg.includes("invalid flow state")) {
+      return { toast: "That sign-in link expired. Please try again." };
+    }
     if (msg.includes("network") || code === "network_error") {
       return { toast: "Network error. Check your connection and try again." };
     }
@@ -461,6 +482,7 @@ function LoginPage() {
     try {
       const result = await lovable.auth.signInWithOAuth("google", {
         redirect_uri: callback.toString(),
+        extraParams: { prompt: "select_account" },
       });
       if (!settleAuthAttempt(attempt)) return;
       if (result.error) {
@@ -777,7 +799,10 @@ function LoginPage() {
         <div className="flex flex-col items-center gap-4">
           <button
             type="button"
-            onClick={() => setTab(tab === "signin" ? "signup" : "signin")}
+            onClick={() => {
+              setEmailCodeMode(false);
+              setTab(tab === "signin" ? "signup" : "signin");
+            }}
             className="group inline-flex min-h-[44px] items-center justify-center rounded-full px-4 py-2 text-[11px] font-bold uppercase tracking-[0.3em] text-mist transition-colors hover:text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
           >
             {tab === "signin" ? (
@@ -806,7 +831,10 @@ function LoginPage() {
             type="button"
             role="tab"
             aria-selected={tab === t}
-            onClick={() => setTab(t)}
+            onClick={() => {
+              setTab(t);
+              setEmailCodeMode(false);
+            }}
             className="relative flex-1 min-h-[44px] flex items-center justify-center rounded-full px-3 py-2 text-[11px] font-bold uppercase tracking-[0.25em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
           >
             {tab === t && (
@@ -832,14 +860,23 @@ function LoginPage() {
 
       <AnimatePresence mode="wait">
         <motion.div
-          key={tab}
+          key={emailCodeMode ? "email-code" : tab}
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -6 }}
           transition={{ duration: 0.22 }}
           className="mt-4 space-y-3"
         >
-          {tab === "signin" ? (
+          {emailCodeMode ? (
+            <EmailCodeSignIn
+              email={email}
+              onEmailChange={(v) => {
+                setEmail(v);
+                clearFieldError("email");
+              }}
+              onBack={() => setEmailCodeMode(false)}
+            />
+          ) : tab === "signin" ? (
             <form onSubmit={handleSignIn} className="space-y-3" noValidate>
               <AuthField
                 icon={<Mail className="h-4 w-4" />}
@@ -874,6 +911,17 @@ function LoginPage() {
                 </Link>
               </div>
               <AuthPrimaryButton busy={busy} label={busy ? "Signing in…" : "Sign in"} />
+              <button
+                type="button"
+                onClick={() => {
+                  setFieldErrors({});
+                  setOauthError(null);
+                  setEmailCodeMode(true);
+                }}
+                className="min-h-[44px] w-full rounded-full border border-emerald-400/30 bg-emerald-500/10 px-4 py-2.5 text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-100 transition-colors hover:bg-emerald-500/20"
+              >
+                Email me a sign-in code
+              </button>
             </form>
           ) : (
             <form onSubmit={handleSignUp} className="space-y-3" noValidate>
@@ -938,6 +986,17 @@ function LoginPage() {
                 busy={busy}
                 label={busy ? "Creating account…" : "Create account"}
               />
+              <button
+                type="button"
+                onClick={() => {
+                  setFieldErrors({});
+                  setOauthError(null);
+                  setEmailCodeMode(true);
+                }}
+                className="min-h-[44px] w-full rounded-full border border-white/15 bg-white/[0.06] px-4 py-2.5 text-[11px] font-bold uppercase tracking-[0.2em] text-pearl transition-colors hover:border-gold/40 hover:bg-white/[0.10]"
+              >
+                Sign up with an email code
+              </button>
             </form>
           )}
         </motion.div>
