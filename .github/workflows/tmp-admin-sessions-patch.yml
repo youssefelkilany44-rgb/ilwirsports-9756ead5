@@ -12,10 +12,7 @@ jobs:
           ref: fix/admin-sessions-mobile-cards
           fetch-depth: 0
       - name: Apply patch
-        run: |
-          git fetch origin main --depth=1
-          git show origin/main:scripts/tmp-admin-sessions-patch.py > /tmp/patch.py
-          python3 /tmp/patch.py
+        run: python3 scripts/tmp-admin-sessions-patch.py
       - name: Commit and push
         run: |
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
