@@ -210,7 +210,7 @@ export const Route = createFileRoute("/_tabs/store")({
     };
   },
   component: function StoreRoute() {
-    const { t } = useI18n();
+    const { t, dir } = useI18n();
     const earlyAccessPromoEnabled = useFeatureFlag("store_early_access_promo").enabled;
     const search = Route.useSearch();
     const publicCatalog = Route.useLoaderData();
@@ -228,21 +228,13 @@ export const Route = createFileRoute("/_tabs/store")({
             <TabErrorFallback error={error} reset={reset} labelKey="tabs.store.label" />
           )}
         >
+          <div className="ilwir-store-light" dir={dir}>
           <ReportingErrorBoundary source="store-promo-banner" fallback={() => null}>
             <PromoBanner />
           </ReportingErrorBoundary>
           <ReportingErrorBoundary source="store-early-access" fallback={() => null}>
             <EarlyAccessGreeting />
           </ReportingErrorBoundary>
-          <div className="px-5 pt-4">
-            <ReportingErrorBoundary source="store-membership-banner" fallback={() => null}>
-              <MembershipInlineBanner
-                eyebrow={t("store.membershipBanner.eyebrow")}
-                title={t("store.membershipBanner.title")}
-                subtitle={earlyAccessPromoEnabled ? t("store.membershipBanner.subtitle") : "Explore your verified membership benefits"}
-              />
-            </ReportingErrorBoundary>
-          </div>
           {/* Keep motion-enhanced product cards visible without JavaScript.
               Only this static no-JS CSS overrides the initial reveal opacity;
               hydrated customers retain the normal animation. */}
@@ -253,6 +245,17 @@ export const Route = createFileRoute("/_tabs/store")({
             source="live" mode="real" initialHome={publicCatalog}
             initialCategory={search?.c} initialQuery={search?.q}
           />
+          {/* Membership rewards come after the products (rev 4 store order). */}
+          <div className="px-5 pt-4">
+            <ReportingErrorBoundary source="store-membership-banner" fallback={() => null}>
+              <MembershipInlineBanner
+                eyebrow={t("store.membershipBanner.eyebrow")}
+                title={t("store.membershipBanner.title")}
+                subtitle={earlyAccessPromoEnabled ? t("store.membershipBanner.subtitle") : "Explore your verified membership benefits"}
+              />
+            </ReportingErrorBoundary>
+          </div>
+          </div>
         </ReportingErrorBoundary>
       </FeatureGate>
     );
