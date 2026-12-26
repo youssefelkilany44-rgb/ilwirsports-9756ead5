@@ -58,6 +58,7 @@ function emptyPayload(ok: boolean): MatchCentrePayload {
     source: MATCH_CENTRE_SOURCE_NAME,
     updatedAt: null,
     stale: false,
+    partial: false,
     upcoming: [],
     results: [],
   };
@@ -75,8 +76,12 @@ async function loadFromSource(): Promise<MatchCentrePayload> {
   const settled = await Promise.allSettled(urls.map((url) => fetchJson(url)));
   const events: MatchCentreMatch[] = [];
   let answered = 0;
+  let failed = 0;
   for (const result of settled) {
-    if (result.status !== "fulfilled") continue;
+    if (result.status !== "fulfilled") {
+      failed += 1;
+      continue;
+    }
     answered += 1;
     events.push(...extractMatchCentreEvents(result.value));
   }
@@ -84,16 +89,22 @@ async function loadFromSource(): Promise<MatchCentrePayload> {
     if (lastGood) return { ...lastGood.payload, stale: true };
     return emptyPayload(false);
   }
+  // A partial refresh must never replace a complete snapshot: one league
+  // timing out would otherwise silently drop its fixtures while showing a
+  // fresh timestamp.
+  if (failed > 0 && lastGood) return { ...lastGood.payload, stale: true };
   const { upcoming, results } = buildMatchCentreLists(events);
   const payload: MatchCentrePayload = {
     ok: true,
     source: MATCH_CENTRE_SOURCE_NAME,
     updatedAt: new Date().toISOString(),
     stale: false,
+    partial: failed > 0,
     upcoming,
     results,
   };
-  lastGood = { at: Date.now(), payload };
+  // Only a complete batch becomes the cached last-good snapshot.
+  if (failed === 0) lastGood = { at: Date.now(), payload };
   return payload;
 }
 
