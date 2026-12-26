@@ -2,6 +2,7 @@
 export const storeCopy = {
   en: {
     "store.refreshing": "Refreshing...",
+    "store.home.inStock": "In stock",
     "store.releaseToRefresh": "Release to refresh",
     "store.pullToRefresh": "Pull to refresh",
     "store.eyebrow": "ILWIR · Atelier",
@@ -66,6 +67,7 @@ export const storeCopy = {
   },
   ms: {
     "store.refreshing": "Menyegarkan...",
+    "store.home.inStock": "Ada stok",
     "store.releaseToRefresh": "Lepaskan untuk segar semula",
     "store.pullToRefresh": "Tarik untuk segar semula",
     "store.eyebrow": "ILWIR · Atelier",
@@ -130,6 +132,7 @@ export const storeCopy = {
   },
   ar: {
     "store.refreshing": "جارٍ التحديث...",
+    "store.home.inStock": "متوفر",
     "store.releaseToRefresh": "اترك للتحديث",
     "store.pullToRefresh": "اسحب للتحديث",
     "store.eyebrow": "ILWIR · المشغل",
@@ -193,6 +196,7 @@ export const storeCopy = {
   },
   id: {
     "store.refreshing": "Menyegarkan...",
+    "store.home.inStock": "Tersedia",
     "store.releaseToRefresh": "Lepaskan untuk menyegarkan",
     "store.pullToRefresh": "Tarik untuk menyegarkan",
     "store.eyebrow": "ILWIR · Atelier",
@@ -257,6 +261,7 @@ export const storeCopy = {
   },
   tr: {
     "store.refreshing": "Yenileniyor...",
+    "store.home.inStock": "Stokta",
     "store.releaseToRefresh": "Yenilemek için bırakın",
     "store.pullToRefresh": "Yenilemek için çekin",
     "store.eyebrow": "ILWIR · Atelier",
@@ -321,6 +326,7 @@ export const storeCopy = {
   },
   ur: {
     "store.refreshing": "تازہ ہو رہا ہے...",
+    "store.home.inStock": "دستیاب",
     "store.releaseToRefresh": "تازہ کرنے کے لیے چھوڑیں",
     "store.pullToRefresh": "تازہ کرنے کے لیے کھینچیں",
     "store.eyebrow": "ILWIR · ایٹیلیئر",
@@ -385,6 +391,7 @@ export const storeCopy = {
   },
   fr: {
     "store.refreshing": "Rafraîchissement...",
+    "store.home.inStock": "En stock",
     "store.releaseToRefresh": "Relâchez pour rafraîchir",
     "store.pullToRefresh": "Tirez pour rafraîchir",
     "store.eyebrow": "ILWIR · Atelier",
