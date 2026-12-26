@@ -7,15 +7,30 @@ import { forgotSchema } from "@/lib/validators/auth";
 import { authOrigin } from "@/lib/auth-origin";
 import {
   getCooldownSeconds,
+  recordResendSend,
   RESEND_COOLDOWN_SECONDS,
   resendVerificationEmail,
 } from "@/lib/resend-verification";
-import { AuthShell, AuthField, AuthPrimaryButton } from "@/components/auth/auth-shell";
+import { AuthShell, AuthField } from "@/components/auth/auth-shell";
 
 const OG_IMAGE = "https://ilwirsports.app/og-default.jpg";
 const PAGE_URL = "https://ilwirsports.app/forgot-password";
 const PAGE_TITLE = "Forgot password — ILWIR Sports";
 const PAGE_DESC = "Reset your ILWIR Sports password. We'll send a secure link to your email.";
+
+function friendlyResetError(error: { message?: string | null; status?: number | null } | null): string {
+  const msg = (error?.message ?? "").toLowerCase();
+  const status = error?.status ?? 0;
+  if (status === 429 || /security purposes|rate limit|too many|only request this after/.test(msg)) {
+    const seconds = /after (\d+) seconds/.exec(msg)?.[1];
+    const wait = seconds ? `${seconds}s` : "a minute";
+    return `Too many requests. Please wait ${wait} and try once more.`;
+  }
+  if (/failed to fetch|network|offline|timeout/.test(msg)) {
+    return "Couldn't reach the sign-in service. Check your connection and try again.";
+  }
+  return error?.message || "Something went wrong. Please try again.";
+}
 
 export const Route = createFileRoute("/forgot-password")({
   head: () => ({
@@ -58,23 +73,34 @@ function ForgotPage() {
     };
   }, [cooldown]);
 
+  useEffect(() => {
+    if (!email) return;
+    setCooldown(getCooldownSeconds(email.trim()));
+  }, [email]);
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy || resending) return;
     const parsed = forgotSchema.safeParse({ email });
     if (!parsed.success) return toast.error(parsed.error.issues[0].message);
+    if (cooldown > 0) {
+      return toast.error(`Please wait ${cooldown}s before requesting another email.`);
+    }
     setBusy(true);
     const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
       redirectTo: `${authOrigin()}/reset-password`,
     });
     setBusy(false);
-    if (error) return toast.error(error.message);
+    if (error) return toast.error(friendlyResetError(error));
+    recordResendSend(parsed.data.email);
     setSent(true);
-    setCooldown(getCooldownSeconds(parsed.data.email));
+    setCooldown(RESEND_COOLDOWN_SECONDS);
     toast.success("Reset link sent. Check your email.");
   };
 
   const handleResend = async () => {
     if (!email) return toast.error("Enter your email above first.");
+    if (resending || busy) return;
     setResending(true);
     const result = await resendVerificationEmail(email);
     setResending(false);
@@ -91,6 +117,13 @@ function ForgotPage() {
     setCooldown(RESEND_COOLDOWN_SECONDS);
     toast.success(`Verification email sent to ${email}.`);
   };
+
+  const submitDisabled = busy || cooldown > 0;
+  const submitLabel = busy
+    ? "Sending…"
+    : cooldown > 0
+      ? `Send reset link (${cooldown}s)`
+      : "Send reset link";
 
   return (
     <AuthShell
@@ -184,7 +217,14 @@ function ForgotPage() {
             onChange={setEmail}
             autoComplete="email"
           />
-          <AuthPrimaryButton busy={busy} label="Send reset link" />
+          <button
+            type="submit"
+            disabled={submitDisabled}
+            className="group relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-full bg-gradient-emerald px-6 py-3.5 font-display text-sm font-bold uppercase tracking-[0.2em] text-primary-foreground shadow-emerald-soft transition-transform duration-150 hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+            <span className="relative">{submitLabel}</span>
+          </button>
         </form>
       )}
     </AuthShell>

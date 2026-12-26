@@ -37,6 +37,15 @@ function writeResendLog(email: string, log: ResendLog) {
   }
 }
 
+/** Record that an auth email (reset link, verification, code) was just sent. */
+export function recordResendSend(email: string, now = Date.now()): void {
+  const log = readResendLog(email);
+  writeResendLog(email, {
+    last: now,
+    times: [...log.times.filter((t) => now - t < RESEND_WINDOW_MS), now],
+  });
+}
+
 export function getCooldownSeconds(email: string): number {
   const log = readResendLog(email);
   return Math.max(0, Math.ceil((log.last + RESEND_COOLDOWN_SECONDS * 1000 - Date.now()) / 1000));
@@ -67,10 +76,6 @@ export async function resendVerificationEmail(email: string): Promise<ResendResu
     options: { emailRedirectTo: `${authOrigin()}/auth/callback` },
   });
   if (error) return { ok: false, reason: "error", message: error.message };
-  const now = Date.now();
-  writeResendLog(email, {
-    last: now,
-    times: [...log.times.filter((t) => now - t < RESEND_WINDOW_MS), now],
-  });
+  recordResendSend(email);
   return { ok: true };
 }
