@@ -16,7 +16,8 @@ jobs:
           set -e
           git config user.name "pally-bot"
           git config user.email "pally-bot@users.noreply.github.com"
-          python3 scripts/tmp-fix-suppliers.py
+          git show origin/main:scripts/tmp-fix-suppliers.py > /tmp/fix.py
+          python3 /tmp/fix.py
           git add -A
           git diff --cached --stat
           git commit -m "fix(suppliers): type sections as string[] so tsc passes" || echo "nothing to commit"
