@@ -7,6 +7,13 @@ function req(ua?: string): Request {
   return new Request(BASE, ua ? { headers: { "user-agent": ua } } : undefined);
 }
 
+// `referer` is a forbidden header name, so the Request constructor strips it
+// in this environment. brandedShortlinkRedirect only reads method/url/headers,
+// so a stub carries it.
+function reqWithReferer(referer: string): Request {
+  return { method: "GET", url: BASE, headers: new Headers({ referer }) } as unknown as Request;
+}
+
 describe("brandedShortlinkRedirect", () => {
   it("302s normal browsers to the product page with the campaign UTM baked in", () => {
     const res = brandedShortlinkRedirect(
@@ -51,6 +58,51 @@ describe("brandedShortlinkRedirect", () => {
     const res = brandedShortlinkRedirect(new Request(`${BASE}?ref=group2`));
     expect(res!.status).toBe(302);
     expect(res!.headers.get("location")).toContain("utm_campaign=duas_launch");
+  });
+
+  it("passes the whole query through when the sharer tagged the link themselves", () => {
+    const res = brandedShortlinkRedirect(
+      new Request(`${BASE}?utm_source=community&utm_medium=poster&utm_campaign=ramadan`),
+    );
+    expect(res!.headers.get("location")).toBe(
+      "https://ilwirsports.app/product/25-quranic-duas-for-kids-easy-to-master" +
+        "?utm_source=community&utm_medium=poster&utm_campaign=ramadan",
+    );
+  });
+
+  it("reattributes facebook clicks (fbclid) instead of crediting whatsapp", () => {
+    const res = brandedShortlinkRedirect(new Request(`${BASE}?fbclid=IwAR123abc`));
+    const location = res!.headers.get("location")!;
+    expect(location).toContain("utm_source=facebook");
+    expect(location).toContain("utm_medium=social");
+    expect(location).toContain("utm_campaign=duas_launch");
+    expect(location).toContain("fbclid=IwAR123abc");
+  });
+
+  it("reattributes facebook referrers (in-app and web) instead of crediting whatsapp", () => {
+    for (const referer of [
+      "https://l.facebook.com/l.php?u=https%3A%2F%2Filwirsports.app%2F25-duas",
+      "https://www.facebook.com/",
+      "https://lm.facebook.com/",
+    ]) {
+      const res = brandedShortlinkRedirect(reqWithReferer(referer));
+      const location = res!.headers.get("location")!;
+      expect(location).toContain("utm_source=facebook");
+      expect(location).toContain("utm_medium=social");
+    }
+  });
+
+  it("reattributes instagram referrers instead of crediting whatsapp", () => {
+    const res = brandedShortlinkRedirect(reqWithReferer("https://l.instagram.com/"));
+    expect(res!.headers.get("location")).toContain("utm_source=instagram");
+  });
+
+  it("keeps the whatsapp default when the click has no channel signal", () => {
+    const res = brandedShortlinkRedirect(
+      reqWithReferer("https://www.google.com/search?q=duas"),
+    );
+    expect(res!.headers.get("location")).toContain("utm_source=whatsapp");
+    expect(res!.headers.get("location")).toContain("utm_medium=group");
   });
 
   it("leaves every other path and method alone", () => {
