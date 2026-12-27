@@ -556,6 +556,12 @@ const MONTHS_3: Record<string, string> = {
   Oct: "10",
   Nov: "11",
   Dec: "12",
+  // Malay month abbreviations returned by e-Solat (lang=ms_my).
+  Mac: "03",
+  Mei: "05",
+  Ogo: "08",
+  Okt: "10",
+  Dis: "12",
 };
 
 // ── Batch 1E · Diyanet Turkey district resolver ────────────────────────
@@ -672,7 +678,10 @@ export function parseJakimRowDate(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
   const m = raw.match(/^(\d{2})-([A-Za-z]{3})-(\d{4})$/);
   if (!m) return null;
-  const mm = MONTHS_3[m[2] as keyof typeof MONTHS_3];
+  const rawMonth = m[2];
+  const mm =
+    MONTHS_3[rawMonth as keyof typeof MONTHS_3] ??
+    MONTHS_3[(rawMonth.charAt(0).toUpperCase() + rawMonth.slice(1).toLowerCase()) as keyof typeof MONTHS_3];
   if (!mm) return null;
   return `${m[3]}-${mm}-${m[1]}`;
 }

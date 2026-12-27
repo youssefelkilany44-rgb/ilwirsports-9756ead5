@@ -31,12 +31,10 @@ import {
   type SwipeSensitivity,
 } from "@/components/deen/DuaSheet";
 import { GoldDrift } from "@/components/deen/GoldDrift";
-import { QiblaCompass } from "@/components/deen/QiblaCompass";
-import { QiblaFullScreen } from "@/components/deen/QiblaFullScreen";
 import { withAuthFallback } from "@/lib/query-client";
 import { useIsAuthLapsed } from "@/lib/auth-lapse";
 import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
-import { BookOpen, Heart, Flame, Moon, Sun, RotateCcw, ChevronLeft, ChevronRight, X, Check, BookmarkCheck, Bell, BellOff, AlertTriangle, Info, Settings as SettingsIcon, Maximize2 } from "lucide-react";
+import { BookOpen, Heart, Flame, Moon, Sun, RotateCcw, ChevronLeft, ChevronRight, X, Check, BookmarkCheck, Bell, BellOff, AlertTriangle, Info, Settings as SettingsIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { getFriendlyDataError } from "@/lib/data-errors";
@@ -54,6 +52,7 @@ import { useAuth } from "@/lib/auth";
 import { authBoot } from "@/lib/auth-boot";
 import { createMediaActorScope } from "@/lib/store/media-actor-scope";
 import { PublicDeenView } from "@/components/deen/PublicDeenView";
+import { DeenHubNav, DeenHubSections } from "@/components/deen/DeenHub";
 import { buildBreadcrumbJsonLd, buildFaqJsonLd, jsonLdScript } from "@/lib/seo-jsonld";
 
 // Spec 016 FR-016-33: English FAQ source for JSON-LD (crawlers read the
@@ -784,7 +783,6 @@ function DeenPage({ actor, actorRevision }: { actor: string; actorRevision: numb
   };
   const dhikr = dhikrLocal ?? settings?.dhikr_count ?? 0;
   const dhikrTarget = settings?.dhikr_target ?? 33;
-  const [qiblaFull, setQiblaFull] = useState(false);
 
   const completed = data?.prayers.filter((p: any) => p.done).length ?? 0;
   const streak = data?.streak ?? 0;
@@ -958,6 +956,12 @@ function DeenPage({ actor, actorRevision }: { actor: string; actorRevision: numb
         </div>
       </section>
 
+      <div className="mx-5 mt-5">
+        <DeenHubNav />
+      </div>
+
+      <DeenHubSections mode="member" />
+
       <section className="mx-5 mt-5 overflow-hidden rounded-[var(--radius-card)] border border-gold/30 bg-gradient-onyx p-5 shadow-depth-2">
         <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-gold">
            {t("deen.eyebrow")}
@@ -1082,34 +1086,6 @@ function DeenPage({ actor, actorRevision }: { actor: string; actorRevision: numb
               coords={coords}
               prayerTimes={prayerTimes}
               fetching={prayerFetching}
-            />
-          </motion.section>
-
-          <motion.section
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4, delay: 0.05 }}
-            className="mt-5"
-          >
-            <div className="mb-2 flex justify-end px-5">
-              <button
-                type="button"
-                onClick={() => setQiblaFull(true)}
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-gold/40 bg-gold/15 px-4 text-[10px] font-bold uppercase tracking-[0.22em] text-gold-ink shadow-xs transition hover:border-gold/70 active:scale-95"
-              >
-                <Maximize2 className="h-3.5 w-3.5" aria-hidden />
-                {t("tabs.deen.fullScreen")}
-              </button>
-            </div>
-            <QiblaCompass
-              coords={coords}
-              onRequestLocation={() => requestLocation({ notify: true } as any)}
-            />
-            <QiblaFullScreen
-              open={qiblaFull}
-              onClose={() => setQiblaFull(false)}
-              coords={coords}
-              onRequestLocation={() => requestLocation({ notify: true } as any)}
             />
           </motion.section>
 
