@@ -1,0 +1,38 @@
+name: tmp expired email link wording patch
+on:
+  push:
+    branches: [ "fix/expired-link-wording" ]
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/expired-link-wording
+      - name: Patch login expired link wording
+        run: |
+          python3 - <<'PY'
+          p = "src/routes/login.tsx"
+          s = open(p, encoding="utf-8").read()
+
+          def rep(old, new):
+              global s
+              assert s.count(old) == 1, old[:80]
+              s = s.replace(old, new)
+
+          rep('''  const [oauthError, setOauthError] = useState<{
+              provider: "google" | "apple" | "oauth";
+              message: string;
+            } | null>(null);'''.replace("\n            ", "\n            "), '''  const [oauthError, setOauthError] = useState<{
+              provider: "google" | "apple" | "oauth";
+              message: string;
+              /** Set when the failure is not an OAuth provider error (e.g. an expired email link). */
+              title?: string;
+              hideRetry?: boolean;
+            } | null>(null);''')
+
+          open(p, "w", encoding="utf-8").write(s)
+          print("patched")
+          PY
