@@ -193,7 +193,7 @@ export function DeenHubNav() {
 export function DeenHubSections({ mode = "public" }: { mode?: "public" | "member" }) {
   const hub = useHubPlace();
   return (
-    <div className="mt-5 space-y-5" data-testid="deen-hub-sections" data-mode={mode}>
+    <div className="mx-5 mt-5 space-y-5" data-testid="deen-hub-sections" data-mode={mode}>
       <WorldwidePrayerTimes hub={hub} />
       <QiblaSection hub={hub} />
       <QuranSection />

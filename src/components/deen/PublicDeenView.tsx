@@ -10,7 +10,8 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { BookOpen, Clock, Lock, Moon, Sparkles, Sun } from "lucide-react";
+import { BookOpen, Clock, Lock, Sparkles, Sun } from "lucide-react";
+import { DeenHubNav, DeenHubSections } from "@/components/deen/DeenHub";
 import { getPublicDeenContent } from "@/lib/deen.functions";
 import { getAdhkarForPeriod } from "@/lib/adhkar-catalog";
 import { useI18n } from "@/lib/i18n";
@@ -75,14 +76,23 @@ export function PublicDeenView({ initialData }: PublicDeenViewProps = {}) {
         </p>
         <h1 className="mt-2 font-display text-3xl font-bold text-foreground">{t("deen.public.h1")}</h1>
         <p className="mt-3 max-w-prose text-sm leading-relaxed text-muted-foreground">{t("deen.public.intro")}</p>
-        <div className="mt-5 flex flex-wrap items-center gap-3">
+        <div className="mt-5">
+          <DeenHubNav />
+        </div>
+        <p className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
+          <Lock className="h-3.5 w-3.5" aria-hidden /> {t("deen.public.privacy")}
+        </p>
+        <p className="mt-2 text-xs text-muted-foreground">
+          {t("deen.hub.noAccount")}{" "}
           <Link
             to="/login"
             search={{ redirect: "/deen" }}
-            className="tap-44 inline-flex min-h-11 items-center gap-2 rounded-full bg-gold px-5 py-2.5 text-xs font-bold uppercase tracking-[0.18em] text-black hover:bg-gold/90"
+            className="font-semibold text-foreground underline underline-offset-4 hover:text-gold-ink"
           >
-            <Moon className="h-4 w-4" aria-hidden /> {t("deen.public.cta")}
+            {t("deen.hub.signIn")}
           </Link>
+        </p>
+        <p className="mt-4 flex flex-wrap items-center gap-3">
           <a
             href="#deen-public-adhkar"
             className="tap-44 inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-card px-4 py-2 text-xs font-semibold text-foreground hover:border-emerald-400/50"
@@ -95,11 +105,10 @@ export function PublicDeenView({ initialData }: PublicDeenViewProps = {}) {
           >
             {t("deen.public.guideLink")}
           </Link>
-        </div>
-        <p className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
-          <Lock className="h-3.5 w-3.5" aria-hidden /> {t("deen.public.privacy")}
         </p>
       </section>
+
+      <DeenHubSections mode="public" />
 
       {/* Public Morning & Evening Adhkar Reference Table (SSR-indexed for Google Search) */}
       <section id="deen-public-adhkar" className="mt-8 px-5" aria-labelledby="deen-public-adhkar-heading">
