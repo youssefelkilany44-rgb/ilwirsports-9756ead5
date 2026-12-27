@@ -220,3 +220,112 @@ export function buildMatchCentreLists(events: MatchCentreMatch[]): {
 export function matchCentreCompetition(id: string): MatchCentreCompetition | null {
   return MATCH_CENTRE_COMPETITIONS.find((competition) => competition.id === id) ?? null;
 }
+
+export type MatchCentreDatePreset = "all" | "today" | "tomorrow" | "next7" | "next30" | "last7" | "last30";
+export type MatchCentreFilters = { competitionId?: string; query?: string; datePreset?: MatchCentreDatePreset };
+
+/** Familiar Arabic club names for the Egypt/Africa feeds. English stays visible and searchable. */
+export const MATCH_TEAM_NAMES_AR: Readonly<Record<string, string>> = {
+  "al ahly": "الأهلي",
+  "al ahly sc": "الأهلي",
+  "zamalek": "الزمالك",
+  "zamalek sc": "الزمالك",
+  "pyramids": "بيراميدز",
+  "pyramids fc": "بيراميدز",
+  "enppi": "إنبي",
+  "national bank": "البنك الأهلي",
+  "national bank of egypt": "البنك الأهلي",
+  "nbe": "البنك الأهلي",
+  "ceramica cleopatra": "سيراميكا كليوباترا",
+  "ismaily": "الإسماعيلي",
+  "al masry": "المصري",
+  "al ittihad alexandria": "الاتحاد السكندري",
+  "tala'ea el gaish": "طلائع الجيش",
+  "el gouna": "الجونة",
+  "modern future": "مودرن فيوتشر",
+  "zed fc": "زد",
+  "smouha": "سموحة",
+  "pharco": "فاركو",
+  "baladiyat el mahalla": "بلدية المحلة",
+  "al mokawloon": "المقاولون العرب",
+  "ghazl el mahalla": "غزل المحلة",
+  "el dakhleya": "الداخلية",
+  "aswan sc": "أسوان",
+  "mc alger": "مولودية الجزائر",
+  "club africain": "النادي الإفريقي",
+  "es tunis": "الترجي التونسي",
+  "etoile du sahel": "النجم الساحلي",
+  "cr belouizdad": "شباب بلوزداد",
+  "nouadhibou": "نواذيبو",
+  "asec mimosas": "أسيك ميموزا",
+  "mamelodi sundowns": "صن داونز",
+  "tp mazembe": "تي بي مازيمبي",
+  "raja casablanca": "الرجاء",
+  "wydad casablanca": "الوداد",
+  "al hilal": "الهلال",
+  "al merrikh": "المريخ",
+  "cs sfaxien": "النادي الصفاقسي",
+  "rs berkane": "نهضة بركان",
+};
+
+export function matchTeamNameAr(name: string): string | null {
+  const key = String(name ?? "").toLowerCase().replace(/[.'’]/g, "").replace(/\s+/g, " ").trim();
+  return MATCH_TEAM_NAMES_AR[key] ?? null;
+}
+
+export function normalizeMatchSearch(value: string): string {
+  return String(value ?? "").toLowerCase()
+    .replace(/[\u064B-\u0652\u0670\u0640]/g, "")
+    .replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه")
+    .replace(/ؤ/g, "و").replace(/ئ/g, "ي").replace(/\s+/g, " ").trim();
+}
+
+function localDayKey(ms: number, timeZone?: string): string {
+  const date = new Date(ms);
+  if (Number.isNaN(date.getTime())) return "";
+  try {
+    return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
+  } catch { return date.toISOString().slice(0, 10); }
+}
+function matchDayKey(m: MatchCentreMatch, timeZone?: string): string {
+  if (m.kickoffUtc) { const ms = Date.parse(m.kickoffUtc); if (Number.isFinite(ms)) return localDayKey(ms, timeZone); }
+  return m.kickoffDate ?? "";
+}
+function dayNumber(key: string): number | null {
+  const [y, m, d] = key.split("-").map(Number);
+  if (!y || !m || !d) return null;
+  return Math.floor(Date.UTC(y, m - 1, d) / 86_400_000);
+}
+
+export function filterMatchCentreMatches(
+  matches: readonly MatchCentreMatch[], filters: MatchCentreFilters,
+  nowMs: number = Date.now(), timeZone?: string,
+): MatchCentreMatch[] {
+  const competitionId = (filters.competitionId ?? "").trim();
+  const query = normalizeMatchSearch(filters.query ?? "");
+  const preset = filters.datePreset ?? "all";
+  const todayDay = dayNumber(localDayKey(nowMs, timeZone));
+  return matches.filter((m) => {
+    if (competitionId && m.competitionId !== competitionId) return false;
+    if (query) {
+      const comp = matchCentreCompetition(m.competitionId);
+      const hay = normalizeMatchSearch([m.homeTeam, m.awayTeam, matchTeamNameAr(m.homeTeam) ?? "",
+        matchTeamNameAr(m.awayTeam) ?? "", comp?.name.en ?? "", comp?.name.ar ?? "",
+        m.round ?? "", m.venue ?? "", m.id].join(" "));
+      if (!hay.includes(query)) return false;
+    }
+    if (preset !== "all") {
+      const md = dayNumber(matchDayKey(m, timeZone));
+      if (md === null || todayDay === null) return false;
+      const diff = md - todayDay;
+      if (preset === "today" && diff !== 0) return false;
+      if (preset === "tomorrow" && diff !== 1) return false;
+      if (preset === "next7" && (diff < 0 || diff > 7)) return false;
+      if (preset === "next30" && (diff < 0 || diff > 30)) return false;
+      if (preset === "last7" && (diff > 0 || diff < -7)) return false;
+      if (preset === "last30" && (diff > 0 || diff < -30)) return false;
+    }
+    return true;
+  });
+}
+
