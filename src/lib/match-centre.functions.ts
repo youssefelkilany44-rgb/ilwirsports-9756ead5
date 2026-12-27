@@ -8,9 +8,9 @@
  * confirmed live data feed yet.
  *
  * A complete snapshot is also written to the Cloudflare edge cache
- * (caches.default) with the same TTL, so a cold isolate can answer the SSR
- * loader from the shared cache instead of racing the upstream on every new
- * isolate.
+ * (caches.default) and to the shared match_centre_snapshot table, so a cold
+ * isolate or a different Cloudflare colo can answer the SSR loader from the
+ * shared snapshot instead of racing the upstream on every new isolate.
  *
  * TheSportsDB publishes "123" as its public free/test key; commercial use on
  * the site needs plan confirmation from the owner. The key can be overridden
@@ -32,8 +32,10 @@ const API_ROOT = "https://www.thesportsdb.com/api/v1/json";
 // Shared edge-cache key: never requested by visitors, only read/written here.
 const EDGE_CACHE_KEY = "https://ilwirsports.app/__match-centre-snapshot-v1";
 const EDGE_CACHE_TTL_SECONDS = Math.floor(CACHE_TTL_MS / 1000);
+const DB_SNAPSHOT_ID = "default";
 
 type CacheState = { at: number; payload: MatchCentrePayload };
+type DbSnapshot = { savedAt: number; payload: MatchCentrePayload };
 
 type EdgeCache = {
   match: (key: string) => Promise<Response | undefined>;
@@ -96,6 +98,53 @@ async function writeEdgeCache(payload: MatchCentrePayload): Promise<void> {
     );
   } catch {
     // Best effort: the in-memory cache still serves this isolate
+  }
+}
+
+async function dbClient(): Promise<{ from: (table: string) => any } | null> {
+  try {
+    const mod = await import("@/integrations/supabase/client.server");
+    return ((mod as { supabaseAdmin?: unknown }).supabaseAdmin as { from: (table: string) => any }) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function readDbSnapshot(): Promise<DbSnapshot | null> {
+  const admin = await dbClient();
+  if (!admin) return null;
+  try {
+    const { data, error } = await admin
+      .from("match_centre_snapshot")
+      .select("payload, saved_at")
+      .eq("id", DB_SNAPSHOT_ID)
+      .maybeSingle();
+    if (error || !data) return null;
+    if (!isCompletePayload(data.payload)) return null;
+    const savedAt = Date.parse(String(data.saved_at ?? ""));
+    return {
+      savedAt: Number.isFinite(savedAt) ? savedAt : Date.now(),
+      payload: data.payload,
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function writeDbSnapshot(payload: MatchCentrePayload): Promise<void> {
+  const admin = await dbClient();
+  if (!admin) return;
+  try {
+    await admin.from("match_centre_snapshot").upsert(
+      {
+        id: DB_SNAPSHOT_ID,
+        payload,
+        saved_at: new Date().toISOString(),
+      },
+      { onConflict: "id" },
+    );
+  } catch {
+    // Best effort: the in-memory/edge cache still serves this isolate
   }
 }
 
@@ -175,9 +224,35 @@ async function loadFromSource(): Promise<MatchCentrePayload> {
   // Only a complete batch becomes the cached last-good snapshot.
   if (failed === 0) {
     lastGood = { at: Date.now(), payload };
-    await writeEdgeCache(payload);
+    await Promise.all([writeEdgeCache(payload), writeDbSnapshot(payload)]);
   }
   return payload;
+}
+
+function beginRefresh(): Promise<MatchCentrePayload> {
+  if (inFlight) return inFlight;
+  inFlight = loadFromSource()
+    .catch((error: unknown) => {
+      console.warn(
+        "[match-centre] refresh failed:",
+        error instanceof Error ? error.message : String(error),
+      );
+      if (lastGood) return { ...lastGood.payload, stale: true };
+      return emptyPayload(false);
+    })
+    .finally(() => {
+      inFlight = null;
+    });
+  return inFlight;
+}
+
+async function registerAfterResponse(promise: Promise<unknown>): Promise<void> {
+  try {
+    const mod = await import("@/lib/worker-request-context.server");
+    mod.continueAfterResponse(promise);
+  } catch {
+    // No request context available: best-effort only
+  }
 }
 
 export const getMatchCentreData = createServerFn({ method: "GET" }).handler(
@@ -188,19 +263,16 @@ export const getMatchCentreData = createServerFn({ method: "GET" }).handler(
       lastGood = shared;
       return shared.payload;
     }
-    if (inFlight) return inFlight;
-    inFlight = loadFromSource()
-      .catch((error: unknown) => {
-        console.warn(
-          "[match-centre] refresh failed:",
-          error instanceof Error ? error.message : String(error),
-        );
-        if (lastGood) return { ...lastGood.payload, stale: true };
-        return emptyPayload(false);
-      })
-      .finally(() => {
-        inFlight = null;
-      });
-    return inFlight;
+    const stored = await readDbSnapshot();
+    if (stored) {
+      lastGood = { at: stored.savedAt, payload: stored.payload };
+      if (Date.now() - stored.savedAt < CACHE_TTL_MS) return stored.payload;
+      // Served from the shared snapshot so SSR stays fast; the refresh is
+      // handed to the request's waitUntil so the runtime keeps it alive.
+      const refresh = beginRefresh().catch(() => undefined);
+      await registerAfterResponse(refresh);
+      return stored.payload;
+    }
+    return beginRefresh();
   },
 );
