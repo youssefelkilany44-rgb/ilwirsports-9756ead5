@@ -132,8 +132,6 @@ export const storeCopy = {
     "product.faq": "Soalan lazim",
     "product.out": "habis",
     "store.pdp.payment.orderAssistance": "Bantuan pesanan",
-    "store.pdp.payment.orderAssistanceNote": "Butuh bantuan memesan? Hubungi kami di WhatsApp — ini bukan metode pembayaran; pembayaran dilakukan lewat HitPay atau DuitNow QR.",
-    "store.pdp.payment.orderAssistance": "Bantuan pesanan",
     "store.pdp.payment.orderAssistanceNote": "Perlukan bantuan membuat pesanan? Hubungi kami di WhatsApp — ini bukan kaedah pembayaran; pembayaran dibuat melalui HitPay atau DuitNow QR.",
   },
   ar: {
