@@ -1,7 +1,8 @@
 import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { requireAuthClient } from "@/lib/require-auth-client";
+import { buildInternalTarget } from "@/lib/redirect-allowlist";
+import { signOutClient } from "@/lib/auth-signout";
 import { ArrowLeft, LogOut, ShieldCheck, FileText, User, Trophy, Moon, Bell, Lock, LifeBuoy, ShieldAlert, Crown } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { useMembershipSettingsTarget } from "@/components/membership/MembershipEntry";
@@ -19,7 +20,10 @@ import { BackButton } from "@/components/navigation/BackButton";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export const Route = createFileRoute("/settings")({
-  beforeLoad: () => requireAuthClient(),
+  beforeLoad: ({ location }) =>
+    requireAuthClient({
+      from: buildInternalTarget(location.pathname, location.searchStr, location.hash),
+    }),
   head: () => ({ meta: [{ title: "Settings — ILWIR" }] }),
   component: SettingsPage,
 });
@@ -36,13 +40,10 @@ function SettingsPage() {
   }
 
   const signOut = async () => {
-    try {
-      await supabase.auth.signOut();
-      toast.success(t("settings.signOut"));
-    } catch {
-      // Expired/missing session – proceed to /login silently.
-    }
-    navigate({ to: "/login" });
+    await signOutClient();
+    toast.success(t("settings.signOut"));
+    // replace: Back must not bounce through a protected page into /login again
+    navigate({ to: "/login", replace: true });
   };
 
   return (

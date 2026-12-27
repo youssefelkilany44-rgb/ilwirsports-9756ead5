@@ -8,6 +8,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import {
   Settings,
+  LogIn,
   Award,
   BarChart3,
   Image as ImageIcon,
@@ -70,6 +71,7 @@ function ProfileBellLink() {
 import { SponsorDock } from "@/components/sponsors/SponsorDock";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
+import { signOutClient } from "@/lib/auth-signout";
 import { resolveProfileIdentityState } from "@/lib/profile-identity-state";
 import { useI18n } from "@/lib/i18n";
 import { HelpLegalCard } from "@/components/profile/HelpLegalCard";
@@ -280,12 +282,9 @@ function ProfilePage() {
   };
 
   const signOut = async () => {
-    try {
-      await supabase.auth.signOut();
-    } catch {
-      // Expired/missing session – treat as already signed out.
-    }
-    navigate({ to: "/login" });
+    await signOutClient();
+    // replace: Back must not bounce through /profile into the guard again
+    navigate({ to: "/login", replace: true });
   };
 
   const profile = data?.profile;
@@ -492,6 +491,57 @@ function ProfilePage() {
     userId: user?.id,
     identityLoading: isLoading,
   });
+  if (identityState === "signed-out") {
+    return (
+      <div
+        className="pb-[calc(env(safe-area-inset-bottom)+6rem)] px-5 pt-6"
+        suppressHydrationWarning
+        data-testid="profile-signed-out"
+      >
+        <header className="flex items-center gap-3">
+          <div className="grid h-11 w-11 place-items-center rounded-2xl border border-gold/40 bg-onyx p-1.5">
+            <img
+              src={ilwirLogo}
+              alt={t("tabs.profile.logoAlt")}
+              width={40}
+              height={40}
+              loading="eager"
+              decoding="async"
+              className="h-full w-full object-contain"
+            />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="font-mono text-[10px] uppercase tracking-[0.32em] text-gold">
+              {t("tabs.profile.logoAlt")}
+            </p>
+            <h1 className="font-display text-base font-black uppercase tracking-[0.18em] text-pearl">
+              {t("profile.identity.title")}
+            </h1>
+          </div>
+        </header>
+        <section className="mt-6 rounded-[28px] border border-emerald-core/25 bg-card/70 p-6 text-center shadow-depth-2">
+          <div className="mx-auto grid h-14 w-14 place-items-center rounded-full border border-emerald-core/30 bg-emerald-core/10 text-emerald-glow">
+            <LogIn className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <h2 className="mt-4 font-display text-xl font-bold text-pearl">
+            {t("profile.identity.signInTitle")}
+          </h2>
+          <p className="mx-auto mt-2 max-w-xs text-[13px] leading-snug text-mist">
+            {t("profile.identity.signInBody")}
+          </p>
+          <Link
+            to="/login"
+            search={{ redirect: "/profile" } as never}
+            data-testid="profile-signed-out-signin"
+            className="mt-5 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-gradient-emerald px-6 py-3 font-display text-sm font-bold uppercase tracking-[0.2em] text-primary-foreground shadow-emerald-soft transition-transform active:scale-[0.98]"
+          >
+            {t("profile.identity.signInCta")}
+          </Link>
+        </section>
+      </div>
+    );
+  }
+
   if (identityState !== "ready") {
     return (
       <div
@@ -518,22 +568,6 @@ function ProfilePage() {
             <div className="mt-5 h-3 w-full animate-pulse rounded-full bg-card/40 motion-reduce:animate-none" />
           </div>
         </section>
-        {identityState === "signed-out" && (
-          <div className="mx-5 mt-4 rounded-2xl border border-emerald-core/25 bg-card/60 p-5 text-center">
-            <p className="font-display text-base font-bold text-pearl">
-              {t("profile.identity.signInTitle")}
-            </p>
-            <p className="mx-auto mt-1.5 max-w-xs text-[12px] leading-snug text-mist">
-              {t("profile.identity.signInBody")}
-            </p>
-            <Link
-              to="/login"
-              className="mt-4 inline-flex items-center justify-center rounded-full border border-emerald-glow/40 bg-emerald-core/15 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-glow hover:bg-emerald-core/25"
-            >
-              {t("profile.identity.signInCta")}
-            </Link>
-          </div>
-        )}
       </div>
     );
   }
@@ -1032,6 +1066,25 @@ function ProfilePage() {
         id="rewards-section"
         className="mx-5 mt-6 divide-y divide-border overflow-hidden rounded-3xl border border-border bg-card shadow-elegant scroll-mt-24"
       >
+        <button
+          type="button"
+          onClick={() => void signOut()}
+          data-testid="profile-quick-signout"
+          className="flex w-full items-center gap-3 px-4 py-4 text-left"
+        >
+          <div className="grid h-9 w-9 place-items-center rounded-xl bg-rose-500/10">
+            <LogOut className="h-4 w-4 text-rose-300" />
+          </div>
+          <div className="flex-1">
+            <p className="font-display text-sm font-semibold text-pearl">
+              {t("profile.action.signOut")}
+            </p>
+            <p className="truncate text-[11px] text-mist">
+              {t("settings.signedInAs")} {user?.email ?? ""}
+            </p>
+          </div>
+          <ChevronRight className="h-4 w-4 text-mist" />
+        </button>
         {[
           // Spec 016 FR-016-40: Settings is the first thing people look for.
           {

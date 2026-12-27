@@ -45,15 +45,23 @@ export const Route = createFileRoute("/_tabs")({
   // Evaluates fast-paths synchronously and falls back to bounded await authBoot.ready() (<=900ms)
   // to avoid bouncing authenticated users on refreshed tabs or cold storage.
   beforeLoad: async ({ location }) => {
+    // Always hand the guard an internal path (never a full URL): the redirect
+    // target becomes /login?redirect=... and must pass the same-origin
+    // allowlist, so a full href would silently degrade the return trip to "/".
+    const internalHref = buildInternalTarget(
+      location.pathname,
+      location.searchStr,
+      location.hash,
+    );
     const result = await evaluateTabsAuthGuard({
       pathname: location.pathname,
-      href: location.href,
+      href: internalHref,
       authBoot,
     });
     if (!result.allow) {
       const target =
-        sanitizeLoginRedirect(result.search?.redirect ?? location.href) ??
-        sanitizeLoginRedirect(location.href) ??
+        sanitizeLoginRedirect(result.search?.redirect ?? internalHref) ??
+        sanitizeLoginRedirect(internalHref) ??
         "/";
       throw redirect({
         to: "/login",

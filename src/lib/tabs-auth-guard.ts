@@ -19,6 +19,10 @@ export function isPublicTabPath(pathname: string): boolean {
     pathname === "/match-centre" ||
     pathname.startsWith("/sessions/") ||
     pathname === "/clubs" ||
+    // The Profile tab is a destination, not a wall: a signed-out visitor who
+    // taps it sees the tab’s own sign-in prompt with the bottom nav still
+    // usable, instead of being bounced to /login with no way back.
+    pathname === "/profile" ||
     // FR-016-33: guests see the public library + FAQ; worship data stays
     // behind getDeenFeed (auth) and never renders for them.
     pathname === "/deen"
