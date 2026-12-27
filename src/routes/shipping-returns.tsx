@@ -67,7 +67,7 @@ const RETURNS_COPY: Record<"en" | "ar", ReturnsCopy> = {
       "This is not confirmed yet — it depends on the supplier's return policy. We will tell you in writing who pays the return shipping (ILWIR, the supplier or you) and the exact return address before you send anything back. Do not ship an item to any address before we confirm it.",
     timingHeading: "Refund timing",
     timingBody:
-      "Refunds go back to the original payment method. The exact timeframe depends on the payment provider (HitPay/bank) and the supplier's return confirmation, and it is not confirmed yet. We will give you the confirmed timeframe in writing when we approve the return; the payment provider's own processing time is added after we issue the refund.",
+      "The refund method and exact timeframe depend on the payment provider (HitPay/bank) and the supplier's return confirmation, and they are not confirmed yet. We will give you the confirmed refund method and timeframe in writing when we approve the return; the payment provider's own processing time is added after we issue the refund.",
     customHeading: "Customised and pre-order items",
     customBody:
       "Customised items (printed name, number or personal design) and pre-order items are produced to order. If they arrive damaged, defective or not as ordered, contact us within 14 days of delivery with photos — we will arrange a fix, replacement or refund. Change-of-mind returns for customised or pre-order items are not confirmed yet and depend on the printer/supplier's terms; we will confirm them in writing before accepting any such return.",
@@ -97,7 +97,7 @@ const RETURNS_COPY: Record<"en" | "ar", ReturnsCopy> = {
       "لم يُؤكَّد بعد — يعتمد ذلك على سياسة الإرجاع لدى المورّد. سنخبرك كتابيًا من يتحمل شحن الإرجاع (ILWIR أو المورّد أو أنت) وعنوان الإرجاع الدقيق قبل أن ترسل أي شيء. لا ترسل المنتج إلى أي عنوان قبل تأكيدنا.",
     timingHeading: "مدة استرداد المبلغ",
     timingBody:
-      "يعود المبلغ إلى طريقة الدفع الأصلية. المدة الدقيقة تعتمد على مزوّد الدفع (HitPay/البنك) وعلى تأكيد المورّد للإرجاع، ولم تُؤكَّد بعد. سنعطيك المدة المؤكدة كتابيًا عند الموافقة على الإرجاع؛ وتُضاف مدة معالجة مزوّد الدفع بعد إصدار الاسترداد.",
+      "طريقة الاسترداد والمدة الدقيقة تعتمدان على مزوّد الدفع (HitPay/البنك) وعلى تأكيد المورّد للإرجاع، ولم تُؤكَّدا بعد. سنعطيك طريقة الاسترداد والمدة المؤكدتين كتابيًا عند الموافقة على الإرجاع؛ وتُضاف مدة معالجة مزوّد الدفع بعد إصدار الاسترداد.",
     customHeading: "المنتجات المخصّصة والطلبات المسبقة",
     customBody:
       "المنتجات المخصّصة (اسم أو رقم مطبوع أو تصميم شخصي) والطلبات المسبقة تُصنع حسب الطلب. إذا وصلت تالفة أو معيبة أو غير مطابقة للطلب، تواصل معنا خلال 14 يومًا من الاستلام مع صور — وسنرتب إصلاحًا أو استبدالًا أو استردادًا. الإرجاع بسبب تغيير الرأي للمنتجات المخصّصة أو الطلبات المسبقة لم يُؤكَّد بعد ويعتمد على شروط المطبعة/المورّد؛ وسنؤكده كتابيًا قبل قبول أي إرجاع من هذا النوع.",
