@@ -29,8 +29,11 @@ import {
 const CACHE_TTL_MS = 10 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 8_000;
 // How long one hosted request may wait on a stale-snapshot refresh before it
-// falls back to the stored snapshot.
-const REFRESH_AWAIT_MS = 1_200;
+// falls back to the stored snapshot. Post-response work is cancelled when the
+// Workers response returns, so the refresh has to finish inside the request:
+// 1.2s was shorter than the 8 upstream feeds take, so the snapshot never
+// rewrote. 6s lets a normal refresh land; a slower/failed one still falls back.
+const REFRESH_AWAIT_MS = 6_000;
 // Minimum gap between two in-request refresh waits in the same isolate.
 const REFRESH_MIN_INTERVAL_MS = 10 * 60 * 1000;
 const API_ROOT = "https://www.thesportsdb.com/api/v1/json";
@@ -278,8 +281,8 @@ export const getMatchCentreData = createServerFn({ method: "GET" }).handler(
       const refresh = beginRefresh().catch(() => undefined);
       await registerAfterResponse(refresh);
       // Post-response work is not guaranteed to finish in every runtime, so
-      // also wait a short bounded time for the refresh here, at most once per
-      // interval per isolate, and only return it when it is complete.
+      // also wait for the refresh here, at most once per interval per isolate,
+      // and only return it when it is complete.
       const now = Date.now();
       if (now - lastRefreshAttemptAt < REFRESH_MIN_INTERVAL_MS) return stored.payload;
       lastRefreshAttemptAt = now;
