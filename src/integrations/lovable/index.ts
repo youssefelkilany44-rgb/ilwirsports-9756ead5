@@ -20,6 +20,8 @@
  * credentials. We cannot produce them.
  */
 import { supabase } from "../supabase/client";
+import { stashDeepLink } from "@/lib/deferred-deeplink";
+import { sanitizeLoginRedirect } from "@/lib/redirect-allowlist";
 
 type OAuthProvider = "google" | "apple" | "microsoft" | "lovable";
 
@@ -34,6 +36,28 @@ const SUPABASE_PROVIDER: Partial<Record<OAuthProvider, "google" | "apple">> = {
   apple: "apple",
 };
 
+/**
+ * Keep the OAuth `redirect_to` URL exact (`<origin>/auth/callback`, no query).
+ * Supabase matches it against the redirect allowlist, which lists the callback
+ * without a query string; a `?next=` tail can miss the allowlist and drop the
+ * whole flow. The intended destination is returned separately and stashed in
+ * the deferred deep-link slot that /auth/callback already reads.
+ */
+export function stripOAuthCallbackNext(
+  rawRedirect: string,
+  origin: string,
+): { redirectTo: string; next: string | null } {
+  try {
+    const callback = new URL(rawRedirect, origin || "https://ilwirsports.app");
+    const next = callback.searchParams.get("next");
+    if (!next) return { redirectTo: rawRedirect, next: null };
+    callback.searchParams.delete("next");
+    return { redirectTo: callback.toString(), next };
+  } catch {
+    return { redirectTo: rawRedirect, next: null };
+  }
+}
+
 export const lovable = {
   auth: {
     signInWithOAuth: async (provider: OAuthProvider, opts?: SignInOptions) => {
@@ -43,7 +67,19 @@ export const lovable = {
       }
 
       const origin = typeof window === "undefined" ? "" : window.location.origin;
-      const redirectTo = opts?.redirect_uri ?? `${origin}/auth/callback`;
+      const rawRedirect = opts?.redirect_uri ?? `${origin}/auth/callback`;
+      const { redirectTo, next } = stripOAuthCallbackNext(
+        rawRedirect,
+        origin || "https://ilwirsports.app",
+      );
+      if (next) {
+        const safeNext = sanitizeLoginRedirect(next);
+        if (safeNext && safeNext !== "/") {
+          try {
+            stashDeepLink({ kind: "generic", href: safeNext });
+          } catch { /* storage denied: callback still falls back to "/" */ }
+        }
+      }
 
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: mapped,
