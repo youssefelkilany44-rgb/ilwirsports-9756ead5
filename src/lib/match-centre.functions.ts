@@ -27,15 +27,15 @@ import {
 } from "@/lib/match-centre";
 
 const CACHE_TTL_MS = 10 * 60 * 1000;
-const FETCH_TIMEOUT_MS = 8_000;
-// How long one hosted request may wait on a stale-snapshot refresh before it
-// falls back to the stored snapshot. Post-response work is cancelled when the
-// Workers response returns, so the refresh has to finish inside the request:
-// 1.2s was shorter than the 8 upstream feeds take, so the snapshot never
-// rewrote. 6s lets a normal refresh land; a slower/failed one still falls back.
-const REFRESH_AWAIT_MS = 6_000;
-// Minimum gap between two in-request refresh waits in the same isolate.
-const REFRESH_MIN_INTERVAL_MS = 10 * 60 * 1000;
+const FETCH_TIMEOUT_MS = 7_000;
+// How long a request may wait on a stale-snapshot refresh before falling back
+// to the stored snapshot. Post-response work is cancelled when the Workers
+// response returns, and the SSR loader gives up at 2.5 s, so the refresh has to
+// be awaitable inside a later request (the client-side call) too.
+const REFRESH_AWAIT_MS = 7_000;
+// Minimum gap between two refresh ATTEMPTS in the same isolate (a refresh that
+// is still in flight is always awaited, whatever its age).
+const REFRESH_MIN_INTERVAL_MS = 2 * 60 * 1000;
 const API_ROOT = "https://www.thesportsdb.com/api/v1/json";
 // Shared edge-cache key: never requested by visitors, only read/written here.
 const EDGE_CACHE_KEY = "https://ilwirsports.app/__match-centre-snapshot-v1";
@@ -191,68 +191,100 @@ function emptyPayload(ok: boolean): MatchCentrePayload {
   };
 }
 
-async function loadFromSource(): Promise<MatchCentrePayload> {
+/**
+ * Fetches every competition feed. A competition whose two feeds both answer
+ * replaces that competition's fixtures/results in the snapshot; a competition
+ * that failed keeps its previous rows from `previous`, so one flaky feed can no
+ * longer freeze the whole snapshot while the other three stay hours old.
+ * Only when nothing answered at all does it fall back to the stored snapshot.
+ */
+async function loadFromSource(previous: MatchCentrePayload | null): Promise<MatchCentrePayload> {
   const key = encodeURIComponent(apiKey());
-  const urls: string[] = [];
+  const feeds: { competitionId: string; url: string }[] = [];
   for (const competition of MATCH_CENTRE_COMPETITIONS) {
     // Next fixture + last result only: what the free source exposes per
     // competition. The livescore endpoint is intentionally never called.
-    urls.push(`${API_ROOT}/${key}/eventsnextleague.php?id=${competition.id}`);
-    urls.push(`${API_ROOT}/${key}/eventspastleague.php?id=${competition.id}`);
+    feeds.push({
+      competitionId: competition.id,
+      url: `${API_ROOT}/${key}/eventsnextleague.php?id=${competition.id}`,
+    });
+    feeds.push({
+      competitionId: competition.id,
+      url: `${API_ROOT}/${key}/eventspastleague.php?id=${competition.id}`,
+    });
   }
-  const settled = await Promise.allSettled(urls.map((url) => fetchJson(url)));
-  const events: MatchCentreMatch[] = [];
-  let answered = 0;
-  let failed = 0;
-  for (const result of settled) {
+  const settled = await Promise.allSettled(feeds.map((feed) => fetchJson(feed.url)));
+  const freshEvents: MatchCentreMatch[] = [];
+  const perCompetition = new Map<string, { ok: number; failed: number }>();
+  settled.forEach((result, index) => {
+    const competitionId = feeds[index].competitionId;
+    const counters = perCompetition.get(competitionId) ?? { ok: 0, failed: 0 };
     if (result.status !== "fulfilled") {
-      failed += 1;
-      continue;
+      counters.failed += 1;
+    } else {
+      counters.ok += 1;
+      freshEvents.push(...extractMatchCentreEvents(result.value));
     }
-    answered += 1;
-    events.push(...extractMatchCentreEvents(result.value));
+    perCompetition.set(competitionId, counters);
+  });
+
+  const failedCompetitions = new Set<string>();
+  let refreshedCompetitions = 0;
+  for (const competition of MATCH_CENTRE_COMPETITIONS) {
+    const counters = perCompetition.get(competition.id);
+    if (counters && counters.ok === 2 && counters.failed === 0) {
+      refreshedCompetitions += 1;
+    } else {
+      failedCompetitions.add(competition.id);
+    }
   }
-  if (answered === 0) {
+
+  if (refreshedCompetitions === 0) {
+    // Nothing answered: keep serving the stored snapshot as stale.
+    if (previous) return { ...previous, stale: true };
     if (lastGood) return { ...lastGood.payload, stale: true };
     return emptyPayload(false);
   }
-  // A partial refresh must never replace a complete snapshot: one league
-  // timing out would otherwise silently drop its fixtures while showing a
-  // fresh timestamp.
-  if (failed > 0 && lastGood) return { ...lastGood.payload, stale: true };
-  const { upcoming, results } = buildMatchCentreLists(events);
+
+  const carried: MatchCentreMatch[] = [];
+  if (failedCompetitions.size > 0 && previous) {
+    for (const match of [...previous.upcoming, ...previous.results]) {
+      if (failedCompetitions.has(match.competitionId)) carried.push(match);
+    }
+  }
+  const { upcoming, results } = buildMatchCentreLists([...freshEvents, ...carried]);
   const payload: MatchCentrePayload = {
     ok: true,
     source: MATCH_CENTRE_SOURCE_NAME,
     updatedAt: new Date().toISOString(),
     stale: false,
-    partial: failed > 0,
+    partial: failedCompetitions.size > 0,
     upcoming,
     results,
   };
-  // Only a complete batch becomes the cached last-good snapshot.
-  if (failed === 0) {
-    lastGood = { at: Date.now(), payload };
-    await Promise.all([writeEdgeCache(payload), writeDbSnapshot(payload)]);
-  }
+  lastGood = { at: Date.now(), payload };
+  await Promise.all([writeEdgeCache(payload), writeDbSnapshot(payload)]);
   return payload;
 }
 
-function beginRefresh(): Promise<MatchCentrePayload> {
+function beginRefresh(previous: MatchCentrePayload | null): Promise<MatchCentrePayload> {
   if (inFlight) return inFlight;
-  inFlight = loadFromSource()
+  lastRefreshAttemptAt = Date.now();
+  const run = loadFromSource(previous)
     .catch((error: unknown) => {
       console.warn(
         "[match-centre] refresh failed:",
         error instanceof Error ? error.message : String(error),
       );
       if (lastGood) return { ...lastGood.payload, stale: true };
+      if (previous) return { ...previous, stale: true };
       return emptyPayload(false);
     })
     .finally(() => {
-      inFlight = null;
+      if (inFlight === run) inFlight = null;
     });
-  return inFlight;
+  inFlight = run;
+  return run;
 }
 
 async function registerAfterResponse(promise: Promise<unknown>): Promise<void> {
@@ -262,6 +294,17 @@ async function registerAfterResponse(promise: Promise<unknown>): Promise<void> {
   } catch {
     // No request context available: best-effort only
   }
+}
+
+function waitFor(promise: Promise<MatchCentrePayload>): Promise<MatchCentrePayload | null> {
+  return Promise.race([
+    promise.catch(() => null),
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), REFRESH_AWAIT_MS)),
+  ]);
+}
+
+function isUsable(payload: MatchCentrePayload | null): payload is MatchCentrePayload {
+  return !!payload && payload.ok === true && payload.stale !== true;
 }
 
 export const getMatchCentreData = createServerFn({ method: "GET" }).handler(
@@ -276,23 +319,25 @@ export const getMatchCentreData = createServerFn({ method: "GET" }).handler(
     if (stored) {
       lastGood = { at: stored.savedAt, payload: stored.payload };
       if (Date.now() - stored.savedAt < CACHE_TTL_MS) return stored.payload;
-      // Served from the shared snapshot so SSR stays fast; the refresh is
-      // handed to the request's waitUntil so the runtime keeps it alive.
-      const refresh = beginRefresh().catch(() => undefined);
-      await registerAfterResponse(refresh);
-      // Post-response work is not guaranteed to finish in every runtime, so
-      // also wait for the refresh here, at most once per interval per isolate,
-      // and only return it when it is complete.
+      // The stored snapshot is stale: reuse a refresh that is already in flight
+      // (started by an earlier request that may have been cut off at its SSR
+      // deadline) or start one, then wait for it inside THIS request.
       const now = Date.now();
-      if (now - lastRefreshAttemptAt < REFRESH_MIN_INTERVAL_MS) return stored.payload;
-      lastRefreshAttemptAt = now;
-      const outcome = await Promise.race([
-        refresh,
-        new Promise<null>((resolve) => setTimeout(() => resolve(null), REFRESH_AWAIT_MS)),
-      ]);
-      if (outcome && outcome.ok && !outcome.stale && !outcome.partial) return outcome;
+      const refresh =
+        inFlight ??
+        (now - lastRefreshAttemptAt < REFRESH_MIN_INTERVAL_MS
+          ? null
+          : beginRefresh(stored.payload));
+      if (!refresh) return stored.payload;
+      void registerAfterResponse(refresh.catch(() => undefined));
+      const outcome = await waitFor(refresh);
+      if (isUsable(outcome)) return outcome;
       return stored.payload;
     }
-    return beginRefresh();
+    // No snapshot anywhere yet: wait for the first fetch.
+    const refresh = beginRefresh(null);
+    void registerAfterResponse(refresh.catch(() => undefined));
+    const outcome = await waitFor(refresh);
+    return isUsable(outcome) ? outcome : emptyPayload(false);
   },
 );
