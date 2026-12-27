@@ -393,8 +393,6 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
           />
         </div>
 
-        <PersonalMotivation surface="store" className="mt-4" />
-
         <ActiveOrderNudge />
 
         <div className="mt-3 flex min-h-[48px] items-center gap-2 rounded-full border border-border bg-card/70 px-4 py-1 backdrop-blur-md">
@@ -664,6 +662,9 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
           </div>
         </>
       )}
+
+      {/* Rewards / motivation card sits BELOW the products, never above them. */}
+      <PersonalMotivation surface="store" className="mx-5 mt-8" />
 
       <div className="mt-8">
         <SponsorDock />

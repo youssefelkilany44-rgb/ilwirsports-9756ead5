@@ -431,32 +431,50 @@ export function ProductPaymentChips({
   // The resolver intersects global, domain, and per-product restrictions.
   const checkoutReady = !isPaused && resolved.rails.length > 0;
   const displayed = checkoutReady ? resolved.rails : (resolved.selected_rails ?? resolved.rails);
+  // Payment methods only. WhatsApp is an ordering-help channel, not a payment
+  // method, so it is rendered on its own line below — never inside the paid
+  // methods row.
   const selections = (
     [
       ["hitpay", "HitPay (Card/FPX)", "border-border bg-transparent text-pearl/80"],
       ["duitnow", "DuitNow QR", "border-border bg-transparent text-pearl/80"],
-      ["whatsapp", "WhatsApp Order", "border-border bg-transparent text-pearl/80"],
     ] as const
   ).filter(([rail]) => displayed.includes(rail));
+  const orderAssistance = displayed.includes("whatsapp");
 
-  if (selections.length === 0) {
+  if (selections.length === 0 && !orderAssistance) {
     return <p role="status" data-testid="pdp-payment-state" data-state="unavailable" className="mt-3 text-xs text-mist">{t("store.pdp.payment.noneSelected")}</p>;
   }
 
   return (
     <div role="status" className="mt-3 space-y-1.5 text-[10px] font-semibold uppercase tracking-wider text-mist"
       data-testid="pdp-payment-chips" data-state={checkoutReady ? "ready" : "selected"}>
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-[9px] text-pearl/60 uppercase tracking-widest mr-1">
-          {checkoutReady ? t("store.pdp.payment.accepted") : t("store.pdp.payment.methods")}
-        </span>
-        {selections.map(([rail, label, tone]) => (
-          <span key={rail} className={`inline-flex items-center rounded-full border px-2 py-0.5 ${tone}`}>
-            {label}
+      {selections.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[9px] text-pearl/60 uppercase tracking-widest mr-1">
+            {checkoutReady ? t("store.pdp.payment.accepted") : t("store.pdp.payment.methods")}
           </span>
-        ))}
-      </div>
-      {!checkoutReady && <p className="normal-case font-normal tracking-normal text-[11px] text-mist">
+          {selections.map(([rail, label, tone]) => (
+            <span key={rail} className={`inline-flex items-center rounded-full border px-2 py-0.5 ${tone}`}>
+              {label}
+            </span>
+          ))}
+        </div>
+      ) : null}
+      {orderAssistance ? (
+        <div
+          data-testid="pdp-order-assistance"
+          className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card/60 px-3 py-2 normal-case tracking-normal"
+        >
+          <span className="text-[11px] font-bold text-pearl">
+            {t("store.pdp.payment.orderAssistance")}
+          </span>
+          <span className="text-[11px] font-normal text-mist">
+            {t("store.pdp.payment.orderAssistanceNote")}
+          </span>
+        </div>
+      ) : null}
+      {!checkoutReady && selections.length > 0 && <p className="normal-case font-normal tracking-normal text-[11px] text-mist">
         Selected for this product. Checkout verifies availability before any payment.
       </p>}
     </div>
