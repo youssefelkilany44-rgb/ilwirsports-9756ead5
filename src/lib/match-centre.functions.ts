@@ -28,6 +28,11 @@ import {
 
 const CACHE_TTL_MS = 10 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 8_000;
+// How long one hosted request may wait on a stale-snapshot refresh before it
+// falls back to the stored snapshot.
+const REFRESH_AWAIT_MS = 1_200;
+// Minimum gap between two in-request refresh waits in the same isolate.
+const REFRESH_MIN_INTERVAL_MS = 10 * 60 * 1000;
 const API_ROOT = "https://www.thesportsdb.com/api/v1/json";
 // Shared edge-cache key: never requested by visitors, only read/written here.
 const EDGE_CACHE_KEY = "https://ilwirsports.app/__match-centre-snapshot-v1";
@@ -44,6 +49,7 @@ type EdgeCache = {
 
 let lastGood: CacheState | null = null;
 let inFlight: Promise<MatchCentrePayload> | null = null;
+let lastRefreshAttemptAt = 0;
 
 function edgeCache(): EdgeCache | null {
   try {
@@ -271,6 +277,17 @@ export const getMatchCentreData = createServerFn({ method: "GET" }).handler(
       // handed to the request's waitUntil so the runtime keeps it alive.
       const refresh = beginRefresh().catch(() => undefined);
       await registerAfterResponse(refresh);
+      // Post-response work is not guaranteed to finish in every runtime, so
+      // also wait a short bounded time for the refresh here, at most once per
+      // interval per isolate, and only return it when it is complete.
+      const now = Date.now();
+      if (now - lastRefreshAttemptAt < REFRESH_MIN_INTERVAL_MS) return stored.payload;
+      lastRefreshAttemptAt = now;
+      const outcome = await Promise.race([
+        refresh,
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), REFRESH_AWAIT_MS)),
+      ]);
+      if (outcome && outcome.ok && !outcome.stale && !outcome.partial) return outcome;
       return stored.payload;
     }
     return beginRefresh();
