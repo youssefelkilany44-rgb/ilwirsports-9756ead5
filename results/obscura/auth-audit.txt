@@ -1,0 +1,52 @@
+=== home-desktop (profile tab link) ===
+Fetching https://ilwirsports.app/...
+Page loaded: https://ilwirsports.app/ - "ILWIR Sports — Malaysia's Muslim Sports Community App"
+{"profileLinks":[{"text":"Profile","href":"/profile","abs":"https://ilwirsports.app/profile"}],"bottomNav":"Home Sessions Chats Clubs Deen Store Profile"}
+
+=== profile-desktop ===
+Fetching https://ilwirsports.app/profile...
+Page loaded: https://ilwirsports.app/profile - "Identity — ILWIR"
+{"url":"https://ilwirsports.app/login?redirect=%2Fprofile","title":"Sign in — ILWIR Sports","text":"ILWIR · SPORTS Welcome back. Sign in to continue your journey. Sign in Sign up Forgot password? Sign in Email me a sign-in code or Continue with Google Join ILWIR Sports IMAN · LEADERSHIP · WORKRATE · IKHLAS · RESPECT Explore the network Discover sessions All clubs Play Sports guides Ask ILWIR setup About ILWIR SPORTS Contact Privacy Terms Cookies Advertising choices Disclaimer Editorial policy FAQ Sports in Malaysia Futsal in Kuala Lumpur Badminton in Petaling Jaya Padel in Subang Pickleball in Malaysia Padel in Malaysia"}
+
+=== account-desktop ===
+Fetching https://ilwirsports.app/account...
+Page loaded: https://ilwirsports.app/account - "ILWIR SPORTS — Sports Community, Sessions & Clubs"
+{"url":"https://ilwirsports.app/account","title":"Page not found — ILWIR SPORTS","text":"404 Page not found The page you're looking for doesn't exist or has been moved. Go home Find a session Read the guides Explore the network Discover sessions All clubs Play Sports guides Ask ILWIR setup About ILWIR SPORTS Contact Privacy Terms Cookies Advertising choices Disclaimer Editorial policy FAQ Sports in Malaysia Futsal in Kuala Lumpur Badminton in Petaling Jaya Padel in Subang Pickleball in Malaysia Padel in Malaysia Home Sessions Chats Clubs Deen Store Profile"}
+
+=== me-desktop ===
+Fetching https://ilwirsports.app/me...
+Page loaded: https://ilwirsports.app/me - "Page not found — ILWIR SPORTS"
+{"url":"https://ilwirsports.app/me","title":"Page not found — ILWIR SPORTS","text":"404 Page not found The page you're looking for doesn't exist or has been moved. Go home Find a session Read the guides Explore the network Discover sessions All clubs Play Sports guides Ask ILWIR setup About ILWIR SPORTS Contact Privacy Terms Cookies Advertising choices Disclaimer Editorial policy FAQ Sports in Malaysia Futsal in Kuala Lumpur Badminton in Petaling Jaya Padel in Subang Pickleball in Malaysia Padel in Malaysia Home Sessions Chats Clubs Deen Store Profile"}
+
+=== login-desktop ===
+Fetching https://ilwirsports.app/login...
+Page loaded: https://ilwirsports.app/login - "Sign in — ILWIR Sports"
+{"url":"https://ilwirsports.app/login","title":"Sign in — ILWIR Sports","text":"ILWIR · SPORTS Welcome back. Sign in to continue your journey. Sign in Sign up Forgot password? Sign in Email me a sign-in code or Continue with Google Join ILWIR Sports IMAN · LEADERSHIP · WORKRATE · IKHLAS · RESPECT Explore the network Discover sessions All clubs Play Sports guides Ask ILWIR setup About ILWIR SPORTS Contact Privacy Terms Cookies Advertising choices Disclaimer Editorial policy FAQ Sports in Malaysia Futsal in Kuala Lumpur Badminton in Petaling Jaya Padel in Subang Pickleball in Malaysia Padel in Malaysia"}
+
+=== login-redirect-profile ===
+Fetching https://ilwirsports.app/login?redirect=%2Fprofile...
+Page loaded: https://ilwirsports.app/login?redirect=%2Fprofile - "Sign in — ILWIR Sports"
+{"url":"https://ilwirsports.app/login?redirect=%2Fprofile","title":"Sign in — ILWIR Sports","text":"ILWIR · SPORTS Welcome back. Sign in to continue your journey. Sign in Sign up Forgot password? Sign in Email me a sign-in code or Continue with Google Join ILWIR Sports IMAN · LEADERSHIP · WORKRATE · IKHLAS · RESPECT Explore the network Discover sessions All clubs Play Sports guides Ask ILWIR setup About ILWIR SPORTS Contact Privacy Terms Cookies Advertising choices Disclaimer Editorial policy FAQ Sports in Malaysia Futsal in Kuala Lumpur Badminton in Petaling Jaya Padel in Subang Pickleball in Malaysia Padel in Malaysia"}
+
+=== chats-desktop ===
+Fetching https://ilwirsports.app/chats...
+Page loaded: https://ilwirsports.app/chats - "ILWIR SPORTS — Sports Community, Sessions & Clubs"
+{"url":"https://ilwirsports.app/login?redirect=%2Fchats","title":"Sign in — ILWIR Sports","text":"ILWIR · SPORTS Welcome back. Sign in to continue your journey. Sign in Sign up Forgot password? Sign in Email me a sign-in code or Continue with Google Join ILWIR Sports IMAN · LEADERSHIP · WORKRATE · IKHLAS · RESPECT Explore the network Discover sessions All clubs Play Sports guides Ask ILWIR setup About ILWIR SPORTS Contact Privacy Terms Cookies Advertising choices Disclaimer Editorial policy FAQ Sports in Malaysia Futsal in Kuala Lumpur Badminton in Petaling Jaya Padel in Subang Pickleball in Malaysia Padel in Malaysia"}
+
+=== login-buttons ===
+Fetching https://ilwirsports.app/login...
+Page loaded: https://ilwirsports.app/login - "Sign in — ILWIR Sports"
+{"url":"https://ilwirsports.app/login","title":"Sign in — ILWIR Sports","buttons":["Sign in","Sign up","Sign in","Email me a sign-in code","Continue with Google","Join ILWIR Sports"],"inputs":["Email","Password"],"text":"ILWIR · SPORTS Welcome back. Sign in to continue your journey. Sign in Sign up Forgot password? Sign in Email me a sign-in code or Continue with Google Join ILWIR Sports IMAN · LEADERSHIP · WORKRATE · IKHLAS · RESPECT Explore the network Discover sessions All clubs Play Sports guides Ask ILWIR setup About ILWIR SPORTS Contact Privacy Terms Cookies Advertising choices Disclaimer Editorial policy FAQ Sports in Malaysia Futsal in Kuala Lumpur Badminton in Petaling Jaya Padel in Subang Pickleball in Malaysia Padel in Malaysia"}
+
+=== profile-mobile ===
+Error: invalid --platform value: unknown platform "android"; expected windows, macos, linux, or host
+FETCH_FAILED profile-mobile
+
+=== account-mobile ===
+Error: invalid --platform value: unknown platform "android"; expected windows, macos, linux, or host
+FETCH_FAILED account-mobile
+
+=== login-mobile ===
+Error: invalid --platform value: unknown platform "android"; expected windows, macos, linux, or host
+FETCH_FAILED login-mobile
+
