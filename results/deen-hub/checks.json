@@ -1,0 +1,127 @@
+[
+  {
+    "name": "3 prominent buttons at top (mobile EN)",
+    "ok": true,
+    "detail": "count=3"
+  },
+  {
+    "name": "Google Qibla Finder link",
+    "ok": true,
+    "detail": "https://qiblafinder.withgoogle.com/"
+  },
+  {
+    "name": "Quran link",
+    "ok": true,
+    "detail": "https://quran.com/"
+  },
+  {
+    "name": "Quran card label EN + AR",
+    "ok": true,
+    "detail": "Read the Quran · Listen to Recitation قراءة المصحف · الاستماع للتلاوة OPEN QURAN.COM →"
+  },
+  {
+    "name": "no autoplay audio element",
+    "ok": true,
+    "detail": "audio=0"
+  },
+  {
+    "name": "KL default shows official JAKIM source",
+    "ok": true,
+    "detail": "Calculation method: JAKIM e-Solat · zone WLY01 Source: JAKIM e-Solat · zone WLY01 Open source OFFICIAL LOCAL SCHEDULE Official JAKIM e-Solat timetable for the selected zone."
+  },
+  {
+    "name": "KL Fajr matches JAKIM WLY01 06:04",
+    "ok": true,
+    "detail": "FAJR 6:04"
+  },
+  {
+    "name": "KL five prayers filled",
+    "ok": false,
+    "detail": "{\"fajr\":\"FAJR 6:04\",\"dhuhr\":\"DHUHR 13:17\",\"asr\":\"ASR 16:40\",\"maghrib\":\"MAGHRIB 19:14\",\"isha\":\"ISHA 20:29\"}"
+  },
+  {
+    "name": "Sunrise separate (not a prayer)",
+    "ok": true,
+    "detail": "Sunrise · 7:15 Shuruq, not one of the five prayers"
+  },
+  {
+    "name": "next prayer + countdown",
+    "ok": true,
+    "detail": "NEXT PRAYER Asr · 16:40 · in 59m 51s"
+  },
+  {
+    "name": "selected city/date/timezone shown",
+    "ok": true,
+    "detail": "Kuala Lumpur, Malaysia Local time: 15:40 Sunday 27 December 2026 · Timezone: Asia/Kuala_Lumpur (GMT+8)"
+  },
+  {
+    "name": "city change → Cairo",
+    "ok": true,
+    "detail": "Cairo, Egypt Local time: 09:40 Sunday 27 December 2026 · Timezone: Africa/Cairo (GMT+2)"
+  },
+  {
+    "name": "Cairo Fajr from AlAdhan (05:17)",
+    "ok": true,
+    "detail": "FAJR 5:17"
+  },
+  {
+    "name": "Cairo labelled calculated, not official",
+    "ok": true,
+    "detail": "Calculation method: Egyptian General Authority of Survey Source: Calculated · AlAdhan · Egyptian General Authority of Survey Open source CALCULATED Calculated with AlAdhan; times can differ by a few minutes from your local mosque. Check the mosque timetable when precision matters."
+  },
+  {
+    "name": "Asr Hanafi changes Asr (14:44 → 15:26)",
+    "ok": true,
+    "detail": "ASR 15:26"
+  },
+  {
+    "name": "search → Tokyo (Asia/Tokyo, Fajr 05:18)",
+    "ok": true,
+    "detail": "Tokyo, Japan Local time: 16:40 Sunday 27 December 2026 · Timezone: Asia/Tokyo (GMT+9) | FAJR 5:18"
+  },
+  {
+    "name": "city change → London (Europe/London)",
+    "ok": true,
+    "detail": "London, United Kingdom Local time: 07:40 Sunday 27 December 2026 · Timezone: Europe/London (GMT) | MAGHRIB 15:57"
+  },
+  {
+    "name": "city change → New York (America/New_York)",
+    "ok": false,
+    "detail": "New York, United States Local time: 02:40 Sunday 27 December 2026 · Timezone: America/New_York (EST) | FAJR 5:57"
+  },
+  {
+    "name": "location denied → clear message, city still works",
+    "ok": true,
+    "detail": "Location permission was denied. Choose a city below; it works just as well."
+  },
+  {
+    "name": "times still shown after denial",
+    "ok": false,
+    "detail": "FAJR 5:57"
+  },
+  {
+    "name": "compass unavailable → honest fixed bearing",
+    "ok": true,
+    "detail": "Live compass isn't available here — showing the fixed bearing. Retry"
+  },
+  {
+    "name": "no page errors in core flow",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Arabic UI mobile-ar.png",
+    "ok": true,
+    "detail": "مواقيت الصلاة اتجاه القبلة اقرأ واستمع للقرآن"
+  },
+  {
+    "name": "Arabic UI desktop-ar.png",
+    "ok": true,
+    "detail": "مواقيت الصلاة اتجاه القبلة اقرأ واستمع للقرآن"
+  },
+  {
+    "name": "manifest.webmanifest 200 (Android install precondition)",
+    "ok": true,
+    "detail": "status=200"
+  }
+]
