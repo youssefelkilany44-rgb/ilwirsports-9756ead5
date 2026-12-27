@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -17,22 +17,27 @@ import { getMatchViewingDirectory } from "@/lib/match-viewing.functions";
 import {
   MATCH_CENTRE_COMPETITIONS,
   MATCH_CENTRE_SOURCE_NAME,
+  filterMatchCentreMatches,
   matchCentreCompetition,
+  matchTeamNameAr,
+  type MatchCentreDatePreset,
+  type MatchCentreFilters,
   type MatchCentreMatch,
   type MatchCentrePayload,
 } from "@/lib/match-centre";
 import {
   MATCH_VIEWING_LABELS,
-  defaultViewingCountryCode,
   formatViewingCheckedDate,
+  guessViewingCountryCode,
   viewingBroadcasterName,
   viewingCountryName,
-  viewingCountriesFor,
+  viewingCountryOptions,
   viewingDirectoryEntriesForCountry,
   viewingEntryCompetitionName,
   viewingLinkLabel,
   viewingLiveWatchLinks,
   viewingPlatformName,
+  type MatchViewingCountry,
   type MatchViewingEntry,
 } from "@/lib/match-viewing";
 
@@ -68,6 +73,21 @@ const COPY: Record<Lang, Record<string, string>> = {
       "Fixtures and results come from TheSportsDB. They have not been verified against official competition sources — check the official competition channel before relying on them.",
     liveNote: "Live scores are not shown: there is no confirmed live data feed yet.",
     loading: "Loading match data…",
+    followNote: "Fixtures and results follow Egyptian and African football. Your viewing country is separate: it only changes which official broadcaster links are shown.",
+    viewingCountryPlaceholder: "Choose a viewing country",
+    viewingCountryNone: "No verified viewing option available for this country yet.",
+    viewingCountryNoSelection: "Choose a viewing country to see verified viewing options.",
+    filtersLabel: "Filter fixtures and results",
+    filterSearch: "Team or competition",
+    filterSearchPlaceholder: "Search in English or Arabic…",
+    filterCompetition: "Competition",
+    filterAllCompetitions: "All competitions",
+    filterDate: "Date",
+    dateAll: "Any date", dateToday: "Today", dateTomorrow: "Tomorrow",
+    dateNext7: "Next 7 days", dateNext30: "Next 30 days", dateLast7: "Last 7 days", dateLast30: "Last 30 days",
+    clearFilters: "Clear filters",
+    showingCount: "Showing {shown} of {total}",
+    noFilterResults: "No matches for these filters. Try another team, competition or date.",
     whereToWatchTitle: "Where to Watch",
     whereToWatchSubtitle:
       "Official broadcaster links for the viewing country you choose.",
@@ -117,6 +137,21 @@ const COPY: Record<Lang, Record<string, string>> = {
       "المباريات والنتائج من TheSportsDB، ولم تُتحقق مقابل المصادر الرسمية للمسابقات — راجع القناة الرسمية للمسابقة قبل الاعتماد عليها.",
     liveNote: "لا تُعرض النتائج المباشرة: لا يتوفر مصدر بيانات مباشر مؤكَّد بعد.",
     loading: "جارٍ تحميل بيانات المباريات…",
+    followNote: "المباريات والنتائج لمتابعة الكرة المصرية والأفريقية. بلد المشاهدة منفصل عن ذلك: يغيّر فقط روابط القنوات الرسمية المعروضة.",
+    viewingCountryPlaceholder: "اختر بلد المشاهدة",
+    viewingCountryNone: "لا يوجد خيار مشاهدة موثّق متاح لهذا البلد بعد.",
+    viewingCountryNoSelection: "اختر بلد المشاهدة لعرض خيارات المشاهدة الموثّقة.",
+    filtersLabel: "تصفية المباريات والنتائج",
+    filterSearch: "الفريق أو المسابقة",
+    filterSearchPlaceholder: "ابحث بالإنجليزية أو العربية…",
+    filterCompetition: "المسابقة",
+    filterAllCompetitions: "كل المسابقات",
+    filterDate: "التاريخ",
+    dateAll: "أي تاريخ", dateToday: "اليوم", dateTomorrow: "غدًا",
+    dateNext7: "خلال 7 أيام", dateNext30: "خلال 30 يومًا", dateLast7: "آخر 7 أيام", dateLast30: "آخر 30 يومًا",
+    clearFilters: "مسح الفلاتر",
+    showingCount: "عرض {shown} من {total}",
+    noFilterResults: "لا توجد مباريات بهذه الفلاتر. جرّب فريقًا أو مسابقة أو تاريخًا آخر.",
     whereToWatchTitle: "أين تشاهد؟",
     whereToWatchSubtitle: "روابط القنوات الناقلة الرسمية حسب بلد المشاهدة الذي تختاره.",
     whereToWatchIntro:
@@ -222,6 +257,12 @@ function competitionLabel(match: MatchCentreMatch, lang: Lang): string {
   return matchCentreCompetition(match.competitionId)?.name[lang] ?? match.competitionId;
 }
 
+function TeamName({ name, lang }: { name: string; lang: Lang }) {
+  const ar = lang === "ar" ? matchTeamNameAr(name) : null;
+  if (!ar) return <>{name}</>;
+  return (<><span>{ar}</span><span dir="ltr" className="ms-1 text-[11px] font-normal text-mist">({name})</span></>);
+}
+
 function MatchMeta({
   match,
   c,
@@ -322,15 +363,16 @@ function MatchCard({
 
       {finished ? (
         <p className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[15px] font-bold leading-snug text-pearl">
-          <span>{match.homeTeam}</span>
+          <span><TeamName name={match.homeTeam} lang={lang} /></span>
           <span className="rounded-lg bg-emerald-core/20 px-2 py-0.5 text-base tabular-nums text-pearl">
             {match.homeScore} – {match.awayScore}
           </span>
-          <span>{match.awayTeam}</span>
+          <span><TeamName name={match.awayTeam} lang={lang} /></span>
         </p>
       ) : (
         <p className="mt-2 text-[15px] font-bold leading-snug text-pearl">
-          {match.homeTeam} <span className="font-semibold text-mist">{c.vs}</span> {match.awayTeam}
+          <TeamName name={match.homeTeam} lang={lang} /> <span className="font-semibold text-mist">{c.vs}</span>{" "}
+          <TeamName name={match.awayTeam} lang={lang} />
         </p>
       )}
 
@@ -405,6 +447,7 @@ function WhereToWatchSection({
   selectedCountry,
   onSelectCountry,
   matches,
+  countryOptions,
   c,
   lang,
 }: {
@@ -413,10 +456,10 @@ function WhereToWatchSection({
   selectedCountry: string;
   onSelectCountry: (code: string) => void;
   matches: MatchCentreMatch[];
+  countryOptions: MatchViewingCountry[];
   c: Record<string, string>;
   lang: Lang;
 }) {
-  const countries = viewingCountriesFor(entries);
   const countryEntries = viewingDirectoryEntriesForCountry(
     entries,
     selectedCountry,
@@ -437,48 +480,36 @@ function WhereToWatchSection({
         {c.whereToWatchIntro}
       </p>
 
-      {countries.length > 0 ? (
-        <div className="mt-3">
-          <p className="text-[11.5px] font-semibold text-mist">{c.viewingCountry}</p>
-          <div
-            className="mt-2 flex flex-wrap gap-2"
-            role="group"
-            aria-label={c.viewingCountry}
-          >
-            {countries.map((country) => {
-              const active = country.code === selectedCountry;
-              return (
-                <button
-                  key={country.code}
-                  type="button"
-                  onClick={() => onSelectCountry(country.code)}
-                  aria-pressed={active}
-                  className={
-                    active
-                      ? "min-h-11 rounded-full border border-emerald-core/60 bg-emerald-core/20 px-4 text-[12px] font-bold text-pearl"
-                      : "min-h-11 rounded-full border border-border/60 bg-card/40 px-4 text-[12px] font-semibold text-mist hover:text-pearl"
-                  }
-                >
-                  {country.name[lang]}
-                </button>
-              );
-            })}
-          </div>
-          <p className="mt-2 text-[11.5px] text-mist">{c.viewingCountryHint}</p>
-        </div>
-      ) : null}
+      <div className="mt-3">
+        <label htmlFor="match-viewing-country" className="text-[11.5px] font-semibold text-mist">
+          {c.viewingCountry}
+        </label>
+        <select
+          id="match-viewing-country"
+          value={selectedCountry}
+          onChange={(event) => onSelectCountry(event.target.value)}
+          className="mt-2 block min-h-11 w-full rounded-xl border border-border/60 bg-card/60 px-3 text-[13px] font-semibold text-pearl focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-core"
+        >
+          <option value="">{c.viewingCountryPlaceholder}</option>
+          {countryOptions.map((country) => (
+            <option key={country.code} value={country.code}>{country.name[lang]}</option>
+          ))}
+        </select>
+        <p className="mt-2 text-[11.5px] text-mist">{c.viewingCountryHint}</p>
+        <p className="mt-1 text-[11.5px] text-mist">{c.followNote}</p>
+      </div>
 
       {!viewingLoaded ? (
         <p className="mt-3 text-sm text-mist" role="status">
           {c.viewingDirectoryLoading}
         </p>
-      ) : countries.length === 0 ? (
+      ) : !selectedCountry ? (
         <p className="mt-3 rounded-2xl border border-border/60 bg-card/40 px-4 py-3 text-sm text-mist">
-          {c.viewingDirectoryEmpty}
+          {c.viewingCountryNoSelection}
         </p>
       ) : countryEntries.length === 0 ? (
         <p className="mt-3 rounded-2xl border border-border/60 bg-card/40 px-4 py-3 text-sm text-mist">
-          {c.viewingCountryEmpty}
+          {c.viewingCountryNone}
         </p>
       ) : (
         <ul className="mt-3 grid list-none gap-3 p-0">
@@ -638,37 +669,41 @@ function MatchCentrePage() {
     };
   }, [viewingLoaded, fetchViewingDirectory]);
 
-  const viewingCountries = viewingCountriesFor(viewing);
-  const activeViewingCountry =
-    viewingCountry ||
-    defaultViewingCountryCode(viewing) ||
-    viewingCountries[0]?.code ||
-    "";
+  const countryOptions = useMemo(() => viewingCountryOptions(viewing), [viewing]);
 
   useEffect(() => {
-    if (viewingCountries.length === 0) return;
+    if (viewingCountry) return;
     let saved = "";
-    try {
-      saved = window.localStorage.getItem(VIEWING_STORAGE_KEY) ?? "";
-    } catch {
-      saved = "";
-    }
-    if (saved && viewingCountries.some((country) => country.code === saved)) {
-      setViewingCountry((current) => current || saved);
-    }
-  }, [viewingCountries]);
+    try { saved = window.localStorage.getItem(VIEWING_STORAGE_KEY) ?? ""; } catch { saved = ""; }
+    const next = saved || guessViewingCountryCode();
+    if (next) setViewingCountry(next);
+  }, [viewingCountry]);
 
   const chooseViewingCountry = useCallback((code: string) => {
     setViewingCountry(code);
     try {
-      window.localStorage.setItem(VIEWING_STORAGE_KEY, code);
-    } catch {
-      // storage unavailable: selection still applies for this page view
-    }
+      if (code) window.localStorage.setItem(VIEWING_STORAGE_KEY, code);
+      else window.localStorage.removeItem(VIEWING_STORAGE_KEY);
+    } catch { /* storage unavailable */ }
   }, []);
 
+  const [query, setQuery] = useState("");
+  const [competitionFilter, setCompetitionFilter] = useState("all");
+  const [datePreset, setDatePreset] = useState<MatchCentreDatePreset>("all");
+  const filters: MatchCentreFilters = {
+    competitionId: competitionFilter === "all" ? "" : competitionFilter,
+    query, datePreset,
+  };
+  const filtersActive = query.trim().length > 0 || competitionFilter !== "all" || datePreset !== "all";
+  const [nowMs] = useState(() => Date.now());
   const upcoming = payload?.upcoming ?? [];
   const results = payload?.results ?? [];
+  const filteredUpcoming = useMemo(
+    () => filterMatchCentreMatches(upcoming, filters, nowMs), [upcoming, competitionFilter, query, datePreset, nowMs]);
+  const filteredResults = useMemo(
+    () => filterMatchCentreMatches(results, filters, nowMs), [results, competitionFilter, query, datePreset, nowMs]);
+  const totalMatches = upcoming.length + results.length;
+  const shownMatches = filteredUpcoming.length + filteredResults.length;
   const covered = new Set<string>();
   for (const match of [...upcoming, ...results]) covered.add(match.competitionId);
   const missingCompetitions = MATCH_CENTRE_COMPETITIONS.filter((comp) => !covered.has(comp.id));
@@ -776,24 +811,70 @@ function MatchCentrePage() {
       </section>
 
       {!failed ? (
+        <section className="mt-5 px-5" aria-label={c.filtersLabel}>
+          <div className="grid gap-2 sm:grid-cols-3">
+            <label className="flex flex-col gap-1 text-[11.5px] font-semibold text-mist">
+              {c.filterSearch}
+              <input type="search" value={query} onChange={(e) => setQuery(e.target.value)}
+                placeholder={c.filterSearchPlaceholder}
+                className="min-h-11 w-full rounded-xl border border-border/60 bg-card/60 px-3 text-[13px] font-normal text-pearl placeholder:text-mist focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-core" />
+            </label>
+            <label className="flex flex-col gap-1 text-[11.5px] font-semibold text-mist">
+              {c.filterCompetition}
+              <select value={competitionFilter} onChange={(e) => setCompetitionFilter(e.target.value)}
+                className="min-h-11 w-full rounded-xl border border-border/60 bg-card/60 px-3 text-[13px] font-semibold text-pearl focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-core">
+                <option value="all">{c.filterAllCompetitions}</option>
+                {MATCH_CENTRE_COMPETITIONS.map((comp) => (
+                  <option key={comp.id} value={comp.id}>{comp.name[lang]}</option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1 text-[11.5px] font-semibold text-mist">
+              {c.filterDate}
+              <select value={datePreset} onChange={(e) => setDatePreset(e.target.value as MatchCentreDatePreset)}
+                className="min-h-11 w-full rounded-xl border border-border/60 bg-card/60 px-3 text-[13px] font-semibold text-pearl focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-core">
+                <option value="all">{c.dateAll}</option>
+                <option value="today">{c.dateToday}</option>
+                <option value="tomorrow">{c.dateTomorrow}</option>
+                <option value="next7">{c.dateNext7}</option>
+                <option value="next30">{c.dateNext30}</option>
+                <option value="last7">{c.dateLast7}</option>
+                <option value="last30">{c.dateLast30}</option>
+              </select>
+            </label>
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-[11.5px] text-mist">
+            <span>{c.showingCount.replace("{shown}", String(shownMatches)).replace("{total}", String(totalMatches))}</span>
+            {filtersActive ? (
+              <button type="button"
+                onClick={() => { setQuery(""); setCompetitionFilter("all"); setDatePreset("all"); }}
+                className="inline-flex min-h-11 items-center rounded-full border border-border/60 px-3 text-[11.5px] font-semibold text-pearl">
+                {c.clearFilters}
+              </button>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
+
+      {!failed ? (
         <>
           <MatchList
             title={c.upcomingTitle}
-            emptyText={c.noUpcoming}
-            matches={upcoming}
+            emptyText={filtersActive ? c.noFilterResults : c.noUpcoming}
+            matches={filteredUpcoming}
             c={c}
             lang={lang}
             viewing={viewing}
-            viewingCountry={activeViewingCountry}
+            viewingCountry={viewingCountry}
           />
           <MatchList
             title={c.resultsTitle}
-            emptyText={c.noResults}
-            matches={results}
+            emptyText={filtersActive ? c.noFilterResults : c.noResults}
+            matches={filteredResults}
             c={c}
             lang={lang}
             viewing={viewing}
-            viewingCountry={activeViewingCountry}
+            viewingCountry={viewingCountry}
           />
         </>
       ) : null}
@@ -801,9 +882,10 @@ function MatchCentrePage() {
       <WhereToWatchSection
         entries={viewing}
         viewingLoaded={viewingLoaded}
-        selectedCountry={activeViewingCountry}
+        selectedCountry={viewingCountry}
         onSelectCountry={chooseViewingCountry}
         matches={[...upcoming, ...results]}
+        countryOptions={countryOptions}
         c={c}
         lang={lang}
       />

@@ -197,6 +197,87 @@ export function formatViewingCheckedDate(
   }
 }
 
+
+
+export const VIEWING_COUNTRY_OPTIONS: readonly MatchViewingCountry[] = [
+  { code: "EG", name: { en: "Egypt", ar: "مصر" } },
+  { code: "MY", name: { en: "Malaysia", ar: "ماليزيا" } },
+  { code: "SG", name: { en: "Singapore", ar: "سنغافورة" } },
+  { code: "BN", name: { en: "Brunei", ar: "بروناي" } },
+  { code: "TH", name: { en: "Thailand", ar: "تايلاند" } },
+  { code: "ID", name: { en: "Indonesia", ar: "إندونيسيا" } },
+  { code: "SA", name: { en: "Saudi Arabia", ar: "السعودية" } },
+  { code: "AE", name: { en: "United Arab Emirates", ar: "الإمارات العربية المتحدة" } },
+  { code: "QA", name: { en: "Qatar", ar: "قطر" } },
+  { code: "KW", name: { en: "Kuwait", ar: "الكويت" } },
+  { code: "BH", name: { en: "Bahrain", ar: "البحرين" } },
+  { code: "OM", name: { en: "Oman", ar: "عُمان" } },
+  { code: "JO", name: { en: "Jordan", ar: "الأردن" } },
+  { code: "LB", name: { en: "Lebanon", ar: "لبنان" } },
+  { code: "SY", name: { en: "Syria", ar: "سوريا" } },
+  { code: "IQ", name: { en: "Iraq", ar: "العراق" } },
+  { code: "PS", name: { en: "Palestine", ar: "فلسطين" } },
+  { code: "SD", name: { en: "Sudan", ar: "السودان" } },
+  { code: "YE", name: { en: "Yemen", ar: "اليمن" } },
+  { code: "MA", name: { en: "Morocco", ar: "المغرب" } },
+  { code: "DZ", name: { en: "Algeria", ar: "الجزائر" } },
+  { code: "TN", name: { en: "Tunisia", ar: "تونس" } },
+  { code: "LY", name: { en: "Libya", ar: "ليبيا" } },
+  { code: "TR", name: { en: "Türkiye", ar: "تركيا" } },
+  { code: "GB", name: { en: "United Kingdom", ar: "المملكة المتحدة" } },
+  { code: "FR", name: { en: "France", ar: "فرنسا" } },
+  { code: "DE", name: { en: "Germany", ar: "ألمانيا" } },
+  { code: "ES", name: { en: "Spain", ar: "إسبانيا" } },
+  { code: "IT", name: { en: "Italy", ar: "إيطاليا" } },
+  { code: "US", name: { en: "United States", ar: "الولايات المتحدة" } },
+  { code: "CA", name: { en: "Canada", ar: "كندا" } },
+  { code: "BR", name: { en: "Brazil", ar: "البرازيل" } },
+  { code: "AU", name: { en: "Australia", ar: "أستراليا" } },
+  { code: "NG", name: { en: "Nigeria", ar: "نيجيريا" } },
+  { code: "KE", name: { en: "Kenya", ar: "كينيا" } },
+  { code: "ZA", name: { en: "South Africa", ar: "جنوب أفريقيا" } },
+  { code: "PK", name: { en: "Pakistan", ar: "باكستان" } },
+  { code: "IN", name: { en: "India", ar: "الهند" } },
+  { code: "BD", name: { en: "Bangladesh", ar: "بنغلاديش" } },
+  { code: "PH", name: { en: "Philippines", ar: "الفلبين" } },
+  { code: "CN", name: { en: "China", ar: "الصين" } },
+  { code: "JP", name: { en: "Japan", ar: "اليابان" } },
+];
+
+export function viewingCountryOptions(entries: readonly MatchViewingEntry[]): MatchViewingCountry[] {
+  const byCode = new Map<string, MatchViewingCountry>();
+  for (const country of VIEWING_COUNTRY_OPTIONS) byCode.set(country.code, country);
+  for (const country of viewingCountriesFor(entries)) {
+    if (!byCode.has(country.code)) byCode.set(country.code, country);
+  }
+  return Array.from(byCode.values());
+}
+
+const TZ_COUNTRY: Record<string, string> = {
+  "Africa/Cairo": "EG", "Asia/Kuala_Lumpur": "MY", "Asia/Singapore": "SG", "Asia/Brunei": "BN",
+  "Asia/Bangkok": "TH", "Asia/Jakarta": "ID", "Asia/Riyadh": "SA", "Asia/Dubai": "AE",
+  "Asia/Qatar": "QA", "Asia/Kuwait": "KW", "Asia/Bahrain": "BH", "Asia/Muscat": "OM",
+  "Asia/Amman": "JO", "Asia/Beirut": "LB", "Asia/Baghdad": "IQ", "Asia/Karachi": "PK",
+  "Asia/Kolkata": "IN", "Asia/Shanghai": "CN", "Asia/Tokyo": "JP", "Europe/London": "GB",
+  "Europe/Paris": "FR", "Europe/Berlin": "DE", "America/New_York": "US", "America/Chicago": "US",
+  "America/Los_Angeles": "US", "America/Toronto": "CA", "Australia/Sydney": "AU",
+};
+
+/** Best-effort viewing-country guess from time zone or language. Never Egypt by default. */
+export function guessViewingCountryCode(): string {
+  try {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (zone && TZ_COUNTRY[zone]) return TZ_COUNTRY[zone];
+  } catch { /* noop */ }
+  try {
+    if (typeof navigator !== "undefined") {
+      const region = (navigator.language || "").split("-")[1]?.toUpperCase();
+      if (region && /^[A-Z]{2}$/.test(region)) return region;
+    }
+  } catch { /* noop */ }
+  return "";
+}
+
 /** Default viewing country: Egypt (ON Sport seed), else the first country. */
 export function defaultViewingCountryCode(entries: readonly MatchViewingEntry[]): string {
   const countries = viewingCountriesFor(entries);
