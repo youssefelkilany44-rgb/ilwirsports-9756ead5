@@ -826,6 +826,15 @@ function RootComponent() {
         const { supabase } = mod;
         if (cancelled) return;
         const { data } = supabase.auth.onAuthStateChange((event) => {
+          if (event === "SIGNED_IN") {
+            // A new session ends the "just signed out" window so a real lapse
+            // later still gets the sign-in sheet.
+            try {
+              window.sessionStorage.removeItem("ilwir:signed-out");
+            } catch {
+              // Storage blocked: nothing to clear.
+            }
+          }
           if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") {
             safeClientImport(() => import("@/lib/fcm"), "fcm-auth-refresh").then((m) =>
               m?.bootFcmAfterAuth().catch(() => {}),
@@ -900,7 +909,28 @@ function RootComponent() {
         if (!supabaseMod || !authLapseMod) return;
         const { supabase } = supabaseMod;
         const { clearAuthLapse } = authLapseMod;
+        // A deliberate sign-out clears the token first; any 401 that lands in
+        // the same tick (an in-flight badge or profile query) is expected.
+        // Never show the "session expired" sheet for it.
+        try {
+          if (window.sessionStorage.getItem("ilwir:signed-out") === "1") {
+            clearAuthLapse();
+            return;
+          }
+        } catch {
+          // Storage blocked: fall through to the normal refresh path.
+        }
         const { data: refreshed } = await supabase.auth.refreshSession();
+        // A deliberate sign-out can start while refreshSession() is in flight,
+        // so recheck the marker before deciding to prompt.
+        try {
+          if (window.sessionStorage.getItem("ilwir:signed-out") === "1") {
+            clearAuthLapse();
+            return;
+          }
+        } catch {
+          // Storage blocked: fall through to the normal path.
+        }
         if (refreshed?.session?.user) {
           clearAuthLapse();
           // Re-run loaders/queries now that the token is fresh.

@@ -124,6 +124,14 @@ export function useChatsUnreadSnapshot() {
     enabled: !!uid,
     queryFn: () => readForActor(uid ?? null, async () => {
       if (!uid) throw new Error("Authentication required");
+      // A sign-out clears the token before React drops the uid; a refetch in
+      // that gap must not send an anonymous RPC (it answered 401 in logs).
+      try {
+        const { data: sessionData } = await supabase.auth.getSession();
+        if (!sessionData?.session) return { actor_id: uid, rows: [] };
+      } catch {
+        return { actor_id: uid, rows: [] };
+      }
       const { data, error } = await (supabase as any).rpc("get_my_chat_unreads");
       if (error) throw new Error("Unread counts are unavailable");
       return parseChatUnreadSnapshot(data, uid);

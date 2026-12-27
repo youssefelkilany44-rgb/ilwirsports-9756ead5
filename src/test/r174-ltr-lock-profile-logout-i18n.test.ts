@@ -7,7 +7,7 @@ function readRepo(rel: string): string {
   return readFileSync(resolve(process.cwd(), rel), "utf8");
 }
 
-describe("R174 permanent LTR layout lock, /profile logout jump icon & OrderStatusTrack i18n", () => {
+describe("R174 permanent LTR layout lock, /profile header sign-out & OrderStatusTrack i18n", () => {
   it("locks getLocaleDocumentAttributes(locale).dir === 'ltr' for all 8 locales", () => {
     for (const locale of LOCALES) {
       const attrs = getLocaleDocumentAttributes(locale);
@@ -22,12 +22,13 @@ describe("R174 permanent LTR layout lock, /profile logout jump icon & OrderStatu
     expect(nav).toContain("data-bottom-nav");
   });
 
-  it("adds top-header LogOut scroll-shortcut button on /profile without instant signOut", () => {
+  it("offers a two-tap header sign-out on /profile without one-tap sign-out", () => {
     const profile = readRepo("src/routes/_tabs.profile.tsx");
-    expect(profile).toContain('data-testid="profile-header-logout-jump"');
-    expect(profile).toContain("onClick={scrollToSignOut}");
-    expect(profile).toContain("signOutSectionRef.current?.scrollIntoView");
-    expect(profile).toContain("ring-2 ring-gold");
+    expect(profile).toContain('data-testid="profile-header-signout"');
+    expect(profile).toContain("if (confirmHeaderSignOut) void signOut();");
+    expect(profile).toContain("else setConfirmHeaderSignOut(true);");
+    expect(profile).not.toContain('data-testid="profile-header-logout-jump"');
+    expect(profile).not.toContain("scrollToSignOut");
   });
 
   it("suppresses raw browser push-service technical errors in PushPromptBanner", () => {
@@ -36,11 +37,11 @@ describe("R174 permanent LTR layout lock, /profile logout jump icon & OrderStatu
     expect(banner).not.toContain("setStatus(getLastFcmRegistrationError())");
   });
 
-  it("localizes OrderStatusTrack and profile.action.scrollToSignOut across all 8 locales", () => {
+  it("localizes OrderStatusTrack and profile.action.signOut across all 8 locales", () => {
     const trackSrc = readRepo("src/components/orders/OrderStatusTrack.tsx");
     expect(trackSrc).toContain("useI18n");
     for (const locale of LOCALES) {
-      expect(translate(locale, "profile.action.scrollToSignOut")).not.toBe("profile.action.scrollToSignOut");
+      expect(translate(locale, "profile.action.signOut")).not.toBe("profile.action.signOut");
       expect(translate(locale, "orders.track.placed")).not.toBe("orders.track.placed");
       expect(translate(locale, "orders.track.delivered")).not.toBe("orders.track.delivered");
       expect(translate(locale, "orders.track.cancelled")).not.toBe("orders.track.cancelled");
