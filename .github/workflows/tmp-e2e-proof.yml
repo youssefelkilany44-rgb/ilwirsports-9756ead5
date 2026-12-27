@@ -1,0 +1,26 @@
+name: tmp-e2e-proof
+on:
+  workflow_dispatch: {}
+permissions:
+  contents: write
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: chore/e2e-proof
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm i puppeteer-core@23 --no-save
+      - run: node scripts/tmp-e2e-proof.cjs
+      - name: Commit results
+        if: always()
+        run: |
+          git config user.name pally-bot
+          git config user.email pally-bot@users.noreply.github.com
+          git add -f results/e2e-proof
+          git diff --cached --quiet || git commit -m "chore(e2e): proof results"
+          git push
