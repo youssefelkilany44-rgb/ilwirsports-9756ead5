@@ -81,6 +81,8 @@ describe("brandedShortlinkRedirect", () => {
     expect(html).toContain(
       '<meta property="og:image:alt" content="25 Qur’anic Duas for Kids — Easy to Master (Free PDF)">',
     );
-    expect(html).toContain('<meta property="og:image:type" content="image/jpeg">');
+    expect(html).toContain('<meta property="og:image:type" content="image/webp">');
+    expect(html).toContain('<meta property="og:image:width" content="1600">');
+    expect(html).toContain('<meta property="og:image:height" content="2000">');
   });
 });
