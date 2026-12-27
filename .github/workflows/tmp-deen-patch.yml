@@ -1,0 +1,26 @@
+name: tmp-deen-patch
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/deen-hub
+          fetch-depth: 0
+      - name: Apply deen hub patch
+        run: |
+          git fetch origin main
+          git show origin/main:scripts/tmp-deen-patch.py > /tmp/deen-patch.py
+          python3 /tmp/deen-patch.py
+      - name: Commit and push
+        run: |
+          git config user.name "pally-bot"
+          git config user.email "pally-bot@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "nothing to commit"; else
+            git commit -m "feat(deen): wire Deen hub into /deen for guests and members"
+            git push origin HEAD:feat/deen-hub
+          fi
