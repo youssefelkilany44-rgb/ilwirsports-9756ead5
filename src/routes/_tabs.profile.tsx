@@ -266,22 +266,19 @@ function ProfilePage() {
 
   const signOutSectionRef = useRef<HTMLDivElement | null>(null);
   const signOutButtonRef = useRef<HTMLButtonElement | null>(null);
-  const [highlightSignOut, setHighlightSignOut] = useState(false);
+  // Header sign-out is one tap away at the top of the page. It arms on the
+  // first tap ("Sign out") and signs out on the second, so a stray tap on
+  // the icon never ends the session.
+  const [confirmHeaderSignOut, setConfirmHeaderSignOut] = useState(false);
 
-  const scrollToSignOut = () => {
-    const reduced =
-      typeof window !== "undefined" &&
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    signOutSectionRef.current?.scrollIntoView({
-      behavior: reduced ? "auto" : "smooth",
-      block: "center",
-    });
-    signOutButtonRef.current?.focus({ preventScroll: true });
-    setHighlightSignOut(true);
-    window.setTimeout(() => setHighlightSignOut(false), 1500);
-  };
+  useEffect(() => {
+    if (!confirmHeaderSignOut) return;
+    const timer = window.setTimeout(() => setConfirmHeaderSignOut(false), 3500);
+    return () => window.clearTimeout(timer);
+  }, [confirmHeaderSignOut]);
 
   const signOut = async () => {
+    setConfirmHeaderSignOut(false);
     await signOutClient();
     // replace: Back must not bounce through /profile into the guard again
     navigate({ to: "/login", replace: true });
@@ -630,12 +627,25 @@ function ProfilePage() {
         </div>
         <button
           type="button"
-          data-testid="profile-header-logout-jump"
-          onClick={scrollToSignOut}
-          aria-label={t("profile.action.scrollToSignOut")}
-          className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full border border-border bg-card/60 text-mist transition hover:border-rose-400/50 hover:text-rose-300"
+          data-testid="profile-header-signout"
+          onClick={() => {
+            if (confirmHeaderSignOut) void signOut();
+            else setConfirmHeaderSignOut(true);
+          }}
+          aria-label={t("profile.action.signOut")}
+          className={cn(
+            "inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-full border px-3 text-mist transition",
+            confirmHeaderSignOut
+              ? "border-rose-400 bg-rose-500/15 text-rose-200"
+              : "border-border bg-card/60 hover:border-rose-400/50 hover:text-rose-300",
+          )}
         >
           <LogOut className="h-4 w-4" />
+          {confirmHeaderSignOut && (
+            <span className="font-display text-[11px] font-semibold uppercase tracking-[0.12em]">
+              {t("profile.action.signOut")}
+            </span>
+          )}
         </button>
         </div>
       </header>
@@ -1165,12 +1175,8 @@ function ProfilePage() {
       <div ref={signOutSectionRef} className="mx-5 mt-4 scroll-mt-24">
         <button
           ref={signOutButtonRef}
-          onClick={signOut}
-          className={`flex w-full items-center justify-center gap-2 rounded-2xl border bg-card px-4 py-3.5 font-display text-sm font-semibold uppercase tracking-[0.2em] text-mist transition hover:text-pearl ${
-            highlightSignOut
-              ? "border-gold ring-2 ring-gold text-pearl"
-              : "border-border"
-          }`}
+          onClick={() => void signOut()}
+          className="flex w-full items-center justify-center gap-2 rounded-2xl border border-border bg-card px-4 py-3.5 font-display text-sm font-semibold uppercase tracking-[0.2em] text-mist transition hover:text-pearl"
         >
           <LogOut className="h-4 w-4" /> {t("profile.action.signOut")}
         </button>

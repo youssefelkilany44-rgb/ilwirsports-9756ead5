@@ -19,6 +19,13 @@ const AUTH_SNAPSHOT_KEY = "ilwir.auth.snapshot.v1";
  */
 export async function signOutClient(): Promise<void> {
   try {
+    // Mark the sign-out as deliberate (same flag as signOutEverywhere) so any
+    // 401 fired by an in-flight query is not shown as "your session expired".
+    window.sessionStorage.setItem("ilwir:signed-out", "1");
+  } catch {
+    // Storage blocked (private mode): the public-route check still applies.
+  }
+  try {
     await supabase.auth.signOut();
   } catch {
     /* network error — handled by the local fallback below */
