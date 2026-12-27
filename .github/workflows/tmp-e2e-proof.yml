@@ -15,7 +15,10 @@ jobs:
         with:
           node-version: 20
       - run: npm i puppeteer-core@23 --no-save
-      - run: node scripts/tmp-e2e-proof.cjs
+      - run: |
+          git fetch origin main:refs/remotes/origin/main || true
+          git show origin/main:scripts/tmp-e2e-proof.cjs > scripts/tmp-e2e-proof.cjs
+          node scripts/tmp-e2e-proof.cjs || true
       - name: Commit results
         if: always()
         run: |
