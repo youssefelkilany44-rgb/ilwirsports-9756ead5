@@ -112,7 +112,7 @@ function buildFromCanonical(
   const prayers = slotsFromTimings(canonical.timings as unknown as Record<string, unknown>);
   const sunrise = normalizeHm(canonical.timings.Syuruk, "") || null;
   if (canonical.authority.kind === "official") {
-    const officialLabel = `${canonical.authority.label} \u00B7 ${canonical.authority.sublabel}`;
+    const officialLabel = `${canonical.authority.label} · ${canonical.authority.sublabel}`;
     const source = describePrayerSource({
       authority: "official",
       methodName: canonical.authority.label,
@@ -182,19 +182,33 @@ export const getWorldwidePrayerTimes = createServerFn({ method: "POST" })
     const school = data.school ?? 0;
     const latitudeAdjustment = data.latitudeAdjustment ?? 0;
     const tzHint = data.timezone && isValidIanaTimezone(data.timezone) ? data.timezone : null;
+    const jakimZone = resolveJakimZone(data.lat, data.lng);
+    const officialRegion = jakimZone !== null || isLikelySingapore(data.lat, data.lng);
+    const method = resolvePrayerMethod(data.lat, data.lng);
+    // Key by the resolved authority (zone / method) and the local date, so a
+    // rounded coordinate bucket never borrows a neighbouring zone's timetable
+    // and the no-date "today" result never survives local midnight.
+    const authorityKey = officialRegion ? `official:${jakimZone ?? "sg"}` : `method:${method.id}`;
+    const dateKey = data.date ?? localDateInTz(new Date(), tzHint ?? "UTC");
     const cacheKey = [
       data.lat.toFixed(3),
       data.lng.toFixed(3),
-      data.date ?? "",
+      dateKey,
       tzHint ?? "",
       school,
       latitudeAdjustment,
+      authorityKey,
     ].join("|");
     const hit = cache.get(cacheKey);
-    if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.value;
+    if (hit && Date.now() - hit.at < CACHE_TTL_MS) {
+      const stillSameDay =
+        Boolean(data.date) ||
+        !hit.value.timezone ||
+        localDateInTz(new Date(), hit.value.timezone) === hit.value.date;
+      if (stillSameDay) return hit.value;
+    }
 
     let result: WorldwidePrayerTimes | null = null;
-    const officialRegion = resolveJakimZone(data.lat, data.lng) !== null || isLikelySingapore(data.lat, data.lng);
     if (school === 0 && latitudeAdjustment === 0 && officialRegion) {
       try {
         const { composeCanonicalTimings } = await import("@/lib/prayer-canonical.server");
@@ -207,7 +221,6 @@ export const getWorldwidePrayerTimes = createServerFn({ method: "POST" })
     }
 
     if (!result) {
-      const method = resolvePrayerMethod(data.lat, data.lng);
       let ymd = data.date ?? localDateInTz(new Date(), tzHint ?? "UTC");
       let json = await fetchAladhanDay({
         lat: data.lat,
