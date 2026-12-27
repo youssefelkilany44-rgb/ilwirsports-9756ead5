@@ -24,7 +24,7 @@ describe("match centre filters", () => {
   const rows = [
     m({ id: "today", kickoffUtc: "2026-12-27T15:00:00.000Z", kickoffDate: "2026-12-27" }),
     m({ id: "tomorrow", competitionId: "4720", homeTeam: "MC Alger", awayTeam: "Club Africain", kickoffUtc: "2026-12-28T18:00:00.000Z", kickoffDate: "2026-12-28" }),
-    m({ id: "lastweek", competitionId: "4496", homeTeam: "Pyramids FC", awayTeam: "Al Masry", status: "finished", homeScore: 2, awayScore: 1, kickoffUtc: "2026-12-20T18:00:00.000Z", kickoffDate: "2026-12-20" }),
+    m({ id: "lastweek", competitionId: "4829", homeTeam: "Pyramids FC", awayTeam: "Al Masry", status: "finished", homeScore: 2, awayScore: 1, kickoffUtc: "2026-12-20T18:00:00.000Z", kickoffDate: "2026-12-20" }),
   ];
   it("filters by competition", () => { expect(filterMatchCentreMatches(rows, { competitionId: "4720" }, now, "UTC").map((x) => x.id)).toEqual(["tomorrow"]); });
   it("searches English and Arabic names", () => {
