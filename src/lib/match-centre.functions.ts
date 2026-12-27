@@ -229,8 +229,8 @@ async function loadFromSource(): Promise<MatchCentrePayload> {
   return payload;
 }
 
-function startBackgroundRefresh(): void {
-  if (inFlight) return;
+function beginRefresh(): Promise<MatchCentrePayload> {
+  if (inFlight) return inFlight;
   inFlight = loadFromSource()
     .catch((error: unknown) => {
       console.warn(
@@ -243,6 +243,16 @@ function startBackgroundRefresh(): void {
     .finally(() => {
       inFlight = null;
     });
+  return inFlight;
+}
+
+async function registerAfterResponse(promise: Promise<unknown>): Promise<void> {
+  try {
+    const mod = await import("@/lib/worker-request-context.server");
+    mod.continueAfterResponse(promise);
+  } catch {
+    // No request context available: best-effort only
+  }
 }
 
 export const getMatchCentreData = createServerFn({ method: "GET" }).handler(
@@ -257,24 +267,12 @@ export const getMatchCentreData = createServerFn({ method: "GET" }).handler(
     if (stored) {
       lastGood = { at: stored.savedAt, payload: stored.payload };
       if (Date.now() - stored.savedAt < CACHE_TTL_MS) return stored.payload;
-      // Served from the shared snapshot so SSR stays fast; refresh continues
-      // in the background for the next request.
-      startBackgroundRefresh();
+      // Served from the shared snapshot so SSR stays fast; the refresh is
+      // handed to the request's waitUntil so the runtime keeps it alive.
+      const refresh = beginRefresh().catch(() => undefined);
+      await registerAfterResponse(refresh);
       return stored.payload;
     }
-    if (inFlight) return inFlight;
-    inFlight = loadFromSource()
-      .catch((error: unknown) => {
-        console.warn(
-          "[match-centre] refresh failed:",
-          error instanceof Error ? error.message : String(error),
-        );
-        if (lastGood) return { ...lastGood.payload, stale: true };
-        return emptyPayload(false);
-      })
-      .finally(() => {
-        inFlight = null;
-      });
-    return inFlight;
+    return beginRefresh();
   },
 );
