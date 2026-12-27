@@ -65,7 +65,7 @@ describe("prayer cities", () => {
     expect(malaysia).not.toContain("london");
     const egypt = searchPrayerCities("مصر", 25).map((c) => c.id);
     expect(egypt).toContain("cairo");
-    expect(normalizePrayerSearch("  القــاهرة " )).toBe("القاهره");
+    expect(normalizePrayerSearch("  القــاهرة ")).toBe("القاهره");
   });
 
   it("formats the selected city name in the reader's language", () => {
@@ -125,7 +125,6 @@ describe("next prayer + countdown", () => {
     expect(normalizeHm("fajr", "--:--")).toBe("--:--");
     expect(formatWallClockTime("05:07", "en")).toMatch(/5:07/);
   });
-});
 
   it("parses JAKIM dates written with Malay month names", () => {
     expect(parseJakimRowDate("27-Dis-2026")).toBe("2026-12-27");
