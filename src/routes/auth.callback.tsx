@@ -349,7 +349,9 @@ function CallbackPage() {
       if (cancelled || navigated) return;
       const destination = resolveNextStep({
         redirect: next,
-        onboardingComplete: onboarded ?? false,
+        // null (profile lookup timed out) is NOT "not onboarded": the tabs
+        // onboarding check owns that decision once the session is live.
+        onboardingComplete: onboarded,
       });
       if (isSafeInternalPath(savedJoinDestination())) {
         consumeDeepLink();

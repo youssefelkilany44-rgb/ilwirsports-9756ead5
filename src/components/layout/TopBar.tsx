@@ -12,6 +12,7 @@ import { useApp } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { tap, transitions } from "@/lib/motion";
 import { useAuth } from "@/lib/auth";
+import { useI18n } from "@/lib/i18n";
 import { useUnreadNotifications } from "@/hooks/use-unread-notifications";
 import { runCircularWaveTransition } from "@/hooks/use-theme";
 import { hapticBarakah } from "@/lib/haptics";
@@ -34,7 +35,8 @@ type NotificationRealtimeRow = {
 
 export function TopBar() {
   const { barakah, toggleBarakah } = useApp();
-  const { user } = useAuth();
+  const { user, authConfirmed } = useAuth();
+  const { t } = useI18n();
   const qc = useQueryClient();
   // Live unread count from the shared ["unread-notifications", uid] query.
   // Freshness comes from the realtime hub invalidating that key — no
@@ -172,6 +174,15 @@ export function TopBar() {
 
       {/* Command rail: grouped Lens/Pro/Barakah + polished bell */}
       <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+        {authConfirmed && !user && (
+          <Link
+            to="/login"
+            data-testid="topbar-sign-in"
+            className="inline-flex min-h-[44px] items-center rounded-full border border-emerald-core/50 bg-emerald-core/15 px-3.5 py-2 text-[11px] font-bold uppercase tracking-[0.12em] text-emerald-glow transition-colors hover:bg-emerald-core/25"
+          >
+            {t("common.signIn")}
+          </Link>
+        )}
         <div className="flex items-center gap-1 rounded-full border border-border/60 bg-card/40 px-1 py-1 sm:gap-1.5 sm:px-1.5">
           <StaffLensToggle />
           <MembershipHeaderChip />
@@ -208,6 +219,7 @@ export function TopBar() {
             the inner <Link> is already focusable with its own tap-44 hit area.
             Without this, framer-motion makes the wrapper a focusable 36px box —
             a duplicate tab stop that is itself under the 44px minimum. */}
+        {authConfirmed && !user ? null : (
         <motion.div tabIndex={-1} whileTap={tap} transition={transitions.spring}>
           <Link
             to="/notifications"
@@ -234,6 +246,7 @@ export function TopBar() {
             )}
           </Link>
         </motion.div>
+        )}
       </div>
     </header>
   );

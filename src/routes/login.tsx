@@ -11,6 +11,7 @@ import {
   AlertTriangle,
   ShieldCheck,
   Clock,
+  ArrowLeft,
   ArrowRight,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -814,6 +815,14 @@ function LoginPage() {
               <>{t("lgn.have")}</>
             )}
           </button>
+          <Link
+            to="/"
+            data-testid="login-back-home"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-4 py-2 text-[11px] font-bold uppercase tracking-[0.25em] text-mist transition-colors hover:text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            Back to ILWIR
+          </Link>
         </div>
       }
     >
@@ -850,6 +859,15 @@ function LoginPage() {
           </button>
         ))}
       </div>
+
+      {search.redirect && search.redirect !== "/" ? (
+        <p
+          data-testid="login-redirect-context"
+          className="mt-4 rounded-2xl border border-emerald-400/25 bg-emerald-500/5 px-4 py-2.5 text-center text-[12px] leading-relaxed text-pearl"
+        >
+          Sign in to continue — you&apos;ll go straight back to the page you opened.
+        </p>
+      ) : null}
 
       <VerificationBanner
         verification={verification}
