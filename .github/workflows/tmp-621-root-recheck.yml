@@ -1,4 +1,4 @@
-name: tmp 621 root recheck
+name: tmp 621 root recheck v2
 on:
   push:
     branches: [fix/signout-ux]
@@ -21,29 +21,32 @@ jobs:
           from pathlib import Path
           p = Path('src/routes/__root.tsx')
           s = p.read_text()
-          old = '''        const { data: refreshed } = await supabase.auth.refreshSession();
-        if (refreshed?.session?.user) {'''
-          new = '''        const { data: refreshed } = await supabase.auth.refreshSession();
-        // A deliberate sign-out can start while refreshSession() is in flight,
-        // so recheck the marker before deciding to prompt.
-        try {
-          if (window.sessionStorage.getItem("ilwir:signed-out") === "1") {
-            clearAuthLapse();
-            return;
-          }
-        } catch {
-          // Storage blocked: fall through to the normal path.
-        }
-        if (refreshed?.session?.user) {'''
-          if 'refreshSession();\n        // A deliberate sign-out can start' not in s:
-              assert s.count(old) == 1, 'anchor count %d' % s.count(old)
-              p.write_text(s.replace(old, new))
-          print('patched')
+          anchor = '        const { data: refreshed } = await supabase.auth.refreshSession();'
+          marker = 'recheck the marker before deciding to prompt'
+          if marker not in s:
+              assert s.count(anchor) == 1, 'anchor count %d' % s.count(anchor)
+              ins = '\n'.join([
+                  '        // A deliberate sign-out can start while refreshSession() is in flight,',
+                  '        // so recheck the marker before deciding to prompt.',
+                  '        try {',
+                  '          if (window.sessionStorage.getItem("ilwir:signed-out") === "1") {',
+                  '            clearAuthLapse();',
+                  '            return;',
+                  '          }',
+                  '        } catch {',
+                  '          // Storage blocked: fall through to the normal path.',
+                  '        }',
+              ])
+              s = s.replace(anchor, anchor + '\n' + ins)
+              p.write_text(s)
+              print('patched')
+          else:
+              print('already patched')
           PY
       - name: install
         run: |
           if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
-      - name: tsc + targeted test
+      - name: tsc and targeted test
         env:
           NODE_OPTIONS: --max-old-space-size=6144
         run: |
