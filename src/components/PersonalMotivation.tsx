@@ -153,9 +153,12 @@ export function PersonalMotivation({
 
   return (
     <div
-      style={{ background: "var(--surface-card-emerald)" }}
+      style={isCompactStore ? undefined : { background: "var(--surface-card-emerald)" }}
       className={cn(
-        "group relative overflow-hidden rounded-2xl border border-border/80 backdrop-blur-xl transition focus-within:ring-2 focus-within:ring-emerald-glow/60",
+        "group relative overflow-hidden rounded-2xl border backdrop-blur-xl transition focus-within:ring-2 focus-within:ring-emerald-glow/60",
+        isCompactStore
+          ? "border-border bg-card text-foreground shadow-sm"
+          : "border-border/80",
         isCompactStore || variant !== "card" ? "px-3 py-2" : "p-3.5",
         className,
       )}
@@ -216,14 +219,23 @@ export function PersonalMotivation({
             </div>
           ) : (
             <>
-              <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[9px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
+              <p className={cn(
+                "flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[9px] font-bold uppercase tracking-[0.22em]",
+                isCompactStore ? "text-emerald-700" : "text-emerald-glow",
+              )}>
                 {t("mot.header", { tier, level })}
               </p>
-              <p className="mt-0.5 break-words text-[12.5px] font-medium leading-snug text-pearl">
+              <p className={cn(
+                "mt-0.5 break-words text-[12.5px] font-medium leading-snug",
+                isCompactStore ? "text-foreground" : "text-pearl",
+              )}>
                 {message ?? t("mot.fallbackLine")}
               </p>
               {next && (
-                <p className="mt-1 break-words text-[10px] leading-snug text-mist">
+                <p className={cn(
+                  "mt-1 break-words text-[10px] leading-snug",
+                  isCompactStore ? "text-foreground/70" : "text-mist",
+                )}>
                   {t("mot.nextUnlock", { level: next.level, percent: next.percent, label: next.label })}
                 </p>
               )}
@@ -234,7 +246,12 @@ export function PersonalMotivation({
         {/* Affordance: "Rewards" badge + chevron makes destination unmistakable. */}
         <span
           aria-hidden
-          className="col-start-2 row-start-2 flex min-h-8 w-fit items-center gap-1 rounded-full border border-emerald-core bg-emerald-core px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.18em] text-primary-foreground shadow-sm"
+          className={cn(
+            "col-start-2 row-start-2 flex min-h-8 w-fit items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] shadow-sm",
+            isCompactStore
+              ? "border border-emerald-700 bg-emerald-700 text-white"
+              : "border border-emerald-core bg-emerald-core text-primary-foreground",
+          )}
         >
           <Gift className="h-3 w-3" />
           {t("mot.rewards")}

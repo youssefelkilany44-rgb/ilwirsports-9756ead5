@@ -64,6 +64,8 @@ export const storeCopy = {
     "product.noReviews": "No reviews yet — be the first once you've trained in it.",
     "product.faq": "FAQ",
     "product.out": "out",
+    "store.pdp.payment.orderAssistance": "Order assistance",
+    "store.pdp.payment.orderAssistanceNote": "Need help placing an order? Message us on WhatsApp from the order button — this is not a payment method; payment is completed by HitPay or DuitNow QR.",
   },
   ms: {
     "store.refreshing": "Menyegarkan...",
@@ -129,6 +131,10 @@ export const storeCopy = {
     "product.noReviews": "Belum ada ulasan — jadilah yang pertama selepas menggunakannya.",
     "product.faq": "Soalan lazim",
     "product.out": "habis",
+    "store.pdp.payment.orderAssistance": "Bantuan pesanan",
+    "store.pdp.payment.orderAssistanceNote": "Butuh bantuan memesan? Hubungi kami di WhatsApp — ini bukan metode pembayaran; pembayaran dilakukan lewat HitPay atau DuitNow QR.",
+    "store.pdp.payment.orderAssistance": "Bantuan pesanan",
+    "store.pdp.payment.orderAssistanceNote": "Perlukan bantuan membuat pesanan? Hubungi kami di WhatsApp — ini bukan kaedah pembayaran; pembayaran dibuat melalui HitPay atau DuitNow QR.",
   },
   ar: {
     "store.refreshing": "جارٍ التحديث...",
@@ -193,6 +199,8 @@ export const storeCopy = {
     "product.noReviews": "لا توجد تقييمات بعد — كن أول من يقيّمه بعد التدريب به.",
     "product.faq": "الأسئلة الشائعة",
     "product.out": "نفد",
+    "store.pdp.payment.orderAssistance": "مساعدة الطلب",
+    "store.pdp.payment.orderAssistanceNote": "تحتاج مساعدة في الطلب؟ راسلنا عبر واتساب من زر الطلب — هذه ليست طريقة دفع؛ الدفع يتم عبر HitPay أو رمز DuitNow QR.",
   },
   id: {
     "store.refreshing": "Menyegarkan...",
@@ -323,6 +331,8 @@ export const storeCopy = {
     "product.noReviews": "Henüz yorum yok — kullandıktan sonra ilk yorumu sen yap.",
     "product.faq": "Sık sorulanlar",
     "product.out": "tükendi",
+    "store.pdp.payment.orderAssistance": "Sipariş yardımı",
+    "store.pdp.payment.orderAssistanceNote": "Sipariş vermek için yardım mı gerekiyor? WhatsApp'tan yazın — bu bir ödeme yöntemi değildir; ödeme HitPay veya DuitNow QR ile tamamlanır.",
   },
   ur: {
     "store.refreshing": "تازہ ہو رہا ہے...",
@@ -388,6 +398,8 @@ export const storeCopy = {
     "product.noReviews": "ابھی کوئی جائزہ نہیں — استعمال کے بعد پہلا جائزہ دیں۔",
     "product.faq": "عام سوالات",
     "product.out": "ختم",
+    "store.pdp.payment.orderAssistance": "آرڈر میں مدد",
+    "store.pdp.payment.orderAssistanceNote": "آرڈر دینے میں مدد چاہیے؟ واٹس ایپ پر رابطہ کریں — یہ ادائیگی کا طریقہ نہیں؛ ادائیگی HitPay یا DuitNow QR سے ہوتی ہے۔",
   },
   fr: {
     "store.refreshing": "Rafraîchissement...",
@@ -453,6 +465,11 @@ export const storeCopy = {
     "product.noReviews": "Aucun avis — soyez le premier après l'avoir porté.",
     "product.faq": "Questions fréquentes",
     "product.out": "épuisé",
+    "store.pdp.payment.orderAssistance": "Aide à la commande",
+    "store.pdp.payment.orderAssistanceNote": "Besoin d'aide pour commander ? Écrivez-nous sur WhatsApp depuis le bouton de commande — ce n'est pas un moyen de paiement ; le paiement se fait par HitPay ou DuitNow QR.",
   },
-  zh: {},
+  zh: {
+    "store.pdp.payment.orderAssistance": "订单协助",
+    "store.pdp.payment.orderAssistanceNote": "需要下单帮助？请通过订单按钮在 WhatsApp 联系我们——这不是付款方式；付款通过 HitPay 或 DuitNow QR 完成。",
+  },
 } as const;

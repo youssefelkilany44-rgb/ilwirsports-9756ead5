@@ -837,9 +837,6 @@ function HomePage() {
           </div>
         </Link>
 
-      {/* Membership spotlight (free users only, flag-gated) */}
-      <MembershipHomeSpotlight />
-
       {/* WhatsApp Communities */}
       {whatsapp.length > 0 && (
         <>
@@ -881,6 +878,9 @@ function HomePage() {
 
       {/* Store products — real public store data (names, photos, prices, availability) */}
       <HomeStoreProducts initialProducts={storeProducts} />
+
+      {/* Membership / rewards spotlight sits below the store products (free users only, flag-gated) */}
+      <MembershipHomeSpotlight />
 
       {/* Explore clubs — compact module */}
       {clubs.length > 0 && (
