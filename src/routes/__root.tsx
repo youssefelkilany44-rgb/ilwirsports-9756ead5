@@ -921,6 +921,16 @@ function RootComponent() {
           // Storage blocked: fall through to the normal refresh path.
         }
         const { data: refreshed } = await supabase.auth.refreshSession();
+        // A deliberate sign-out can start while refreshSession() is in flight,
+        // so recheck the marker before deciding to prompt.
+        try {
+          if (window.sessionStorage.getItem("ilwir:signed-out") === "1") {
+            clearAuthLapse();
+            return;
+          }
+        } catch {
+          // Storage blocked: fall through to the normal path.
+        }
         if (refreshed?.session?.user) {
           clearAuthLapse();
           // Re-run loaders/queries now that the token is fresh.
