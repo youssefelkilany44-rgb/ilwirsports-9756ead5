@@ -1,7 +1,7 @@
 name: tmp expired email link wording patch
 on:
   push:
-    branches: [ "fix/expired-link-wording" ]
+    branches: [fix/expired-link-wording]
 permissions:
   contents: write
 jobs:
@@ -13,26 +13,40 @@ jobs:
           ref: fix/expired-link-wording
       - name: Patch login expired link wording
         run: |
-          python3 - <<'PY'
-          p = "src/routes/login.tsx"
-          s = open(p, encoding="utf-8").read()
-
-          def rep(old, new):
-              global s
-              assert s.count(old) == 1, old[:80]
-              s = s.replace(old, new)
-
-          rep('''  const [oauthError, setOauthError] = useState<{
-              provider: "google" | "apple" | "oauth";
-              message: string;
-            } | null>(null);'''.replace("\n            ", "\n            "), '''  const [oauthError, setOauthError] = useState<{
-              provider: "google" | "apple" | "oauth";
-              message: string;
-              /** Set when the failure is not an OAuth provider error (e.g. an expired email link). */
-              title?: string;
-              hideRetry?: boolean;
-            } | null>(null);''')
-
-          open(p, "w", encoding="utf-8").write(s)
-          print("patched")
-          PY
+          cat > /tmp/patch.b64 <<'B64'
+          cD0nc3JjL3JvdXRlcy9sb2dpbi50c3gnCnM9b3BlbihwLGVuY29kaW5nPSd1dGYtOCcpLnJlYWQoKQpwYWlycz1bCigiICBjb25zdCBbb2F1dGhFcnJvciwg
+          c2V0T2F1dGhFcnJvcl0gPSB1c2VTdGF0ZTx7XG4gICAgcHJvdmlkZXI6IFwiZ29vZ2xlXCIgfCBcImFwcGxlXCIgfCBcIm9hdXRoXCI7XG4gICAgbWVzc2Fn
+          ZTogc3RyaW5nO1xuICB9IHwgbnVsbD4obnVsbCk7IiwiICBjb25zdCBbb2F1dGhFcnJvciwgc2V0T2F1dGhFcnJvcl0gPSB1c2VTdGF0ZTx7XG4gICAgcHJv
+          dmlkZXI6IFwiZ29vZ2xlXCIgfCBcImFwcGxlXCIgfCBcIm9hdXRoXCI7XG4gICAgbWVzc2FnZTogc3RyaW5nO1xuICAgIHRpdGxlPzogc3RyaW5nO1xuICAg
+          IGhpZGVSZXRyeT86IGJvb2xlYW47XG4gIH0gfCBudWxsPihudWxsKTsiKSwKKCIgICAgc2V0T2F1dGhFcnJvcih7IHByb3ZpZGVyOiBsYXN0UHJvdmlkZXIs
+          IG1lc3NhZ2U6IGZyaWVuZGx5IH0pOyIsIiAgICBzZXRPYXV0aEVycm9yKFxuICAgICAgZXhwaXJlZFxuICAgICAgICA/IHtcbiAgICAgICAgICAgIHByb3Zp
+          ZGVyOiBcIm9hdXRoXCIsXG4gICAgICAgICAgICBtZXNzYWdlOiBcIlJlcXVlc3QgYSBuZXcgc2lnbi1pbiBsaW5rIGFuZCB0cnkgYWdhaW4uXCIsXG4gICAg
+          ICAgICAgICAgIHRpdGxlOiBcIlNpZ24taW4gbGluayBleHBpcmVkXCIsXG4gICAgICAgICAgICBoaWRlUmV0cnk6IHRydWUsXG4gICAgICAgICAgfVxuICAgICAg
+          ICAgIDoge1xuICAgICAgICAgIHByb3ZpZGVyOiBsYXN0UHJvdmlkZXIsIG1lc3NhZ2U6IGZyaWVuZGx5IH0sXG4gICAgKTsiKSwKKCIgICAgICAgICAgICA8cCBjbGFzc05hbWU9
+          XCJmb250LW1lZGl1bSBjYXBpdGFsaXplXCI+e3QoXCJsZ24ub2F1dGhGYWlsXCIsIHsgcHJvdmlkZXI6IG9hdXRoRXJyb3IucHJvdmlkZXIgfSl9PC9wPiIs
+          IiAgICAgICAgICAgIDxwIGNsYXNzTmFtZT1cImZvbnQtbWVkaXVtIGNhcGl0YWxpemVcIj5cbiAgICAgICAgICAgICAge29hdXRoRXJyb3IudGl0bGUgPz8g
+          dChcImxnbi5vYXV0aEZhaWxcIiwgeyBwcm92aWRlcjogb2F1dGhFcnJvci5wcm92aWRlciB9KX1cbiAgICAgICAgICAgIDwvcD4iKSwKKCIgICAgICAgICAg
+          ICA8ZGl2IGNsYXNzTmFtZT1cIm10LTIgZmxleCBnYXAtMlwiPlxuICAgICAgICAgICAgICA8YnV0dG9uXG4gICAgICAgICAgICAgICAgdHlwZT1cImJ1dHRv
+          blwiXG4gICAgICAgICAgICAgICAgZGlzYWJsZWQ9e2J1c3l9XG4gICAgICAgICAgICAgICAgb25DbGljaz17KCkgPT4gKG9hdXRoRXJyb3IucHJvdmlkZXIg
+          PT09IFwiYXBwbGVcIiA/IHNpZ25JbkFwcGxlKCkgOiBzaWduSW5Hb29nbGUoKSl9XG4gICAgICAgICAgICAgICAgY2xhc3NOYW1lPVwiaW5saW5lLWZsZXgg
+          aXRlbXMtY2VudGVyIGdhcC0xIHJvdW5kZWQtZnVsbCBiZy1hbWJlci00MDAvMjAgcHgtMyBweS0xIHRleHQteHMgZm9udC1zZW1pYm9sZCB0ZXh0LWFtYmVy
+          LTUwIGhvdmVyOmJnLWFtYmVyLTQwMC8zMCBkaXNhYmxlZDpvcGFjaXR5LTUwXCJcbiAgICAgICAgICAgICAgPlxuICAgICAgICAgICAgICAgIDxSZWZyZXNo
+          Q3cgY2xhc3NOYW1lPVwiaC0zIHctM1wiIGFyaWEtaGlkZGVuIC8+IFRyeSBhZ2FpblxuICAgICAgICAgICAgICA8L2J1dHRvbj5cbiAgICAgICAgICAgICAg
+          PGJ1dHRvbiIsIiAgICAgICAgICAgIDxkaXYgY2xhc3NOYW1lPVwibXQtMiBmbGV4IGdhcC0yXCI+XG4gICAgICAgICAgICAgIHshb2F1dGhFcnJvci5oaWRl
+          UmV0cnkgJiYgKFxuICAgICAgICAgICAgICAgIDxidXR0b25cbiAgICAgICAgICAgICAgICAgIHR5cGU9XCJidXR0b25cIlxuICAgICAgICAgICAgICAgICAg
+          ZGlzYWJsZWQ9e2J1c3l9XG4gICAgICAgICAgICAgICAgICBvbkNsaWNrPXsoKSA9PiAob2F1dGhFcnJvci5wcm92aWRlciA9PT0gXCJhcHBsZVwiID8gc2ln
+          bkluQXBwbGUoKSA6IHNpZ25Jbkdvb2dsZSgpKX1cbiAgICAgICAgICAgICAgICAgIGNsYXNzTmFtZT1cImlubGluZS1mbGV4IGl0ZW1zLWNlbnRlciBnYXAt
+          MSByb3VuZGVkLWZ1bGwgYmctYW1iZXItNDAwLzIwIHB4LTMgcHktMSB0ZXh0LXhzIGZvbnQtc2VtaWJvbGQgdGV4dC1hbWJlci01MCBob3ZlcjpiZy1hbWJl
+          ci00MDAvMzAgZGlzYWJsZWQ6b3BhY2l0eS01MFwiXG4gICAgICAgICAgICAgICAgPlxuICAgICAgICAgICAgICAgICAgPFJlZnJlc2hDdyBjbGFzc05hbWU9
+          XCJoLTMgdy0zXCIgYXJpYS1oaWRkZW4gLz4gVHJ5IGFnYWluXG4gICAgICAgICAgICAgICAgPC9idXR0b24+XG4gICAgICAgICAgICAgICl9XG4gICAgICAg
+          ICAgICAgIDxidXR0b24iKSwKXQpmb3IgbyxuIGluIHBhaXJzOgogICAgYXNzZXJ0IHMuY291bnQobyk9PTEsb1s6ODBdCiAgICBzPXMucmVwbGFjZShvLG4p
+          Cm9wZW4ocCwndycsZW5jb2Rpbmc9J3V0Zi04Jykud3JpdGUocykKcHJpbnQoJ3BhdGNoZWQnKQo=
+          B64
+          tr -d '[:space:]' < /tmp/patch.b64 | base64 -d > /tmp/patch.py
+          python3 /tmp/patch.py
+          git config user.name pally-bot
+          git config user.email pally-bot@users.noreply.github.com
+          git rm -q .github/workflows/tmp-expired-link-patch.yml
+          git add src/routes/login.tsx
+          git commit -m 'fix(auth): expired email link shows its own title, not Google sign-in error'
+          git push
