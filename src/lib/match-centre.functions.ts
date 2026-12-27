@@ -7,6 +7,11 @@
  * requested: the live feed is a paid TheSportsDB tier and the site has no
  * confirmed live data feed yet.
  *
+ * A complete snapshot is also written to the Cloudflare edge cache
+ * (caches.default) with the same TTL, so a cold isolate can answer the SSR
+ * loader from the shared cache instead of racing the upstream on every new
+ * isolate.
+ *
  * TheSportsDB publishes "123" as its public free/test key; commercial use on
  * the site needs plan confirmation from the owner. The key can be overridden
  * with the THESPORTSDB_KEY secret without a code change.
@@ -24,11 +29,75 @@ import {
 const CACHE_TTL_MS = 10 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 8_000;
 const API_ROOT = "https://www.thesportsdb.com/api/v1/json";
+// Shared edge-cache key: never requested by visitors, only read/written here.
+const EDGE_CACHE_KEY = "https://ilwirsports.app/__match-centre-snapshot-v1";
+const EDGE_CACHE_TTL_SECONDS = Math.floor(CACHE_TTL_MS / 1000);
 
 type CacheState = { at: number; payload: MatchCentrePayload };
 
+type EdgeCache = {
+  match: (key: string) => Promise<Response | undefined>;
+  put: (key: string, response: Response) => Promise<void>;
+};
+
 let lastGood: CacheState | null = null;
 let inFlight: Promise<MatchCentrePayload> | null = null;
+
+function edgeCache(): EdgeCache | null {
+  try {
+    const store = (globalThis as { caches?: { default?: EdgeCache } }).caches;
+    const cache = store?.default;
+    if (cache && typeof cache.match === "function" && typeof cache.put === "function") {
+      return cache;
+    }
+  } catch {
+    // Cache API unavailable (dev and tests)
+  }
+  return null;
+}
+
+function isCompletePayload(value: unknown): value is MatchCentrePayload {
+  if (!value || typeof value !== "object") return false;
+  const p = value as Partial<MatchCentrePayload>;
+  return (
+    p.ok === true &&
+    typeof p.updatedAt === "string" &&
+    Array.isArray(p.upcoming) &&
+    Array.isArray(p.results)
+  );
+}
+
+async function readEdgeCache(): Promise<CacheState | null> {
+  const cache = edgeCache();
+  if (!cache) return null;
+  try {
+    const hit = await cache.match(EDGE_CACHE_KEY);
+    if (!hit) return null;
+    const payload = (await hit.json()) as unknown;
+    if (!isCompletePayload(payload)) return null;
+    return { at: Date.now(), payload: { ...payload, stale: false } };
+  } catch {
+    return null;
+  }
+}
+
+async function writeEdgeCache(payload: MatchCentrePayload): Promise<void> {
+  const cache = edgeCache();
+  if (!cache) return;
+  try {
+    await cache.put(
+      EDGE_CACHE_KEY,
+      new Response(JSON.stringify(payload), {
+        headers: {
+          "content-type": "application/json",
+          "cache-control": `public, max-age=${EDGE_CACHE_TTL_SECONDS}`,
+        },
+      }),
+    );
+  } catch {
+    // Best effort: the in-memory cache still serves this isolate
+  }
+}
 
 function apiKey(): string {
   const fromEnv =
@@ -104,13 +173,21 @@ async function loadFromSource(): Promise<MatchCentrePayload> {
     results,
   };
   // Only a complete batch becomes the cached last-good snapshot.
-  if (failed === 0) lastGood = { at: Date.now(), payload };
+  if (failed === 0) {
+    lastGood = { at: Date.now(), payload };
+    await writeEdgeCache(payload);
+  }
   return payload;
 }
 
 export const getMatchCentreData = createServerFn({ method: "GET" }).handler(
   async (): Promise<MatchCentrePayload> => {
     if (lastGood && Date.now() - lastGood.at < CACHE_TTL_MS) return lastGood.payload;
+    const shared = await readEdgeCache();
+    if (shared) {
+      lastGood = shared;
+      return shared.payload;
+    }
     if (inFlight) return inFlight;
     inFlight = loadFromSource()
       .catch((error: unknown) => {
