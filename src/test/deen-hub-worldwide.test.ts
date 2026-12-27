@@ -17,6 +17,7 @@ import {
   normalizeHm,
   zonedDateTimeToUtcMs,
 } from "@/lib/city-prayer-time";
+import { parseJakimRowDate } from "@/lib/prayer-reference";
 
 const slots = [
   { key: "fajr" as const, time: "05:00" },
@@ -123,6 +124,15 @@ describe("next prayer + countdown", () => {
     expect(normalizeHm("5:07 (BST)")).toBe("05:07");
     expect(normalizeHm("fajr", "--:--")).toBe("--:--");
     expect(formatWallClockTime("05:07", "en")).toMatch(/5:07/);
+  });
+});
+
+  it("parses JAKIM dates written with Malay month names", () => {
+    expect(parseJakimRowDate("27-Dis-2026")).toBe("2026-12-27");
+    expect(parseJakimRowDate("01-Mac-2026")).toBe("2026-03-01");
+    expect(parseJakimRowDate("15-Ogo-2026")).toBe("2026-08-15");
+    expect(parseJakimRowDate("27-Dec-2026")).toBe("2026-12-27");
+    expect(parseJakimRowDate("not-a-date")).toBeNull();
   });
 });
 

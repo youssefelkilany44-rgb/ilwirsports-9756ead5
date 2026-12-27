@@ -107,24 +107,33 @@ async function fetchJson(url: string, signal?: AbortSignal): Promise<any> {
 
 async function tryJakim(zoneCode: string, targetKl: string, signal?: AbortSignal) {
   const todayKl = localDateInTz(new Date(), "Asia/Kuala_Lumpur");
-  const period = chooseJakimPeriod(todayKl, targetKl);
-  const url = `https://www.e-solat.gov.my/index.php?r=esolatApi/takwimsolat&period=${period}&zone=${encodeURIComponent(zoneCode)}`;
-  const j = await fetchJson(url, signal);
-  if (j?.status !== "OK!") return null;
-  const rows: any[] = Array.isArray(j?.prayerTime) ? j.prayerTime : [];
-  const row = rows.find((r) => parseJakimRowDate(r?.date) === targetKl);
-  if (!row) return null;
-  const t: CanonicalTimings | null = (() => {
-    const f = HHmm(row.fajr),
-      sy = HHmm(row.syuruk),
-      d = HHmm(row.dhuhr),
-      a = HHmm(row.asr),
-      m = HHmm(row.maghrib),
-      i = HHmm(row.isha);
-    if (!f || !d || !a || !m || !i) return null;
-    return { Fajr: f, ...(sy ? { Syuruk: sy } : {}), Dhuhr: d, Asr: a, Maghrib: m, Isha: i };
-  })();
-  return t;
+  const primary = chooseJakimPeriod(todayKl, targetKl);
+  // e-Solat's period=week endpoint has been answering HTTP 500 while
+  // period=today and period=month work. Try the chosen window first, then a
+  // fallback window that also contains the target date so an official JAKIM
+  // row is still served when one endpoint is down.
+  const periods: string[] = primary === "week" ? ["week", "month", "today"] : ["month", "today"];
+  for (const period of periods) {
+    try {
+      const url = `https://www.e-solat.gov.my/index.php?r=esolatApi/takwimsolat&period=${period}&zone=${encodeURIComponent(zoneCode)}`;
+      const j = await fetchJson(url, signal);
+      if (j?.status !== "OK!") continue;
+      const rows: any[] = Array.isArray(j?.prayerTime) ? j.prayerTime : [];
+      const row = rows.find((r) => parseJakimRowDate(r?.date) === targetKl);
+      if (!row) continue;
+      const f = HHmm(row.fajr),
+        sy = HHmm(row.syuruk),
+        d = HHmm(row.dhuhr),
+        a = HHmm(row.asr),
+        m = HHmm(row.maghrib),
+        i = HHmm(row.isha);
+      if (!f || !d || !a || !m || !i) continue;
+      return { Fajr: f, ...(sy ? { Syuruk: sy } : {}), Dhuhr: d, Asr: a, Maghrib: m, Isha: i };
+    } catch {
+      continue;
+    }
+  }
+  return null;
 }
 
 async function tryMuis(targetSg: string, signal?: AbortSignal) {
