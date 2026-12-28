@@ -12,6 +12,8 @@ import { Link } from "@tanstack/react-router";
 import { Loader2, ArrowLeft } from "lucide-react";
 import authStadium from "@/assets/auth-stadium.jpg";
 import ilwirLogo from "@/assets/ilwir-sports-logo.png";
+import ilwirLogoWebp from "@/assets/ilwir-sports-logo.webp";
+import authStadiumWebp from "@/assets/auth-stadium.webp";
 
 /* -----------------------------------------------------------
  * Design tokens — keep in sync with the email auth-styles.ts
@@ -41,7 +43,10 @@ export function AuthBackground() {
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0 bg-cover bg-center"
-        style={{ backgroundImage: `url(${authStadium})`, opacity: "var(--auth-stadium-opacity)" }}
+        style={{
+          backgroundImage: `image-set(url("${authStadiumWebp}") type("image/webp"), url("${authStadium}") type("image/jpeg"))`,
+          opacity: "var(--auth-stadium-opacity)",
+        }}
       />
       <div
         aria-hidden
@@ -103,16 +108,22 @@ export function AuthShell({
         transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
         className="relative z-10 flex w-full max-w-sm flex-col items-center sm:max-w-md lg:max-w-lg"
       >
-        <motion.img
-          src={ilwirLogo}
-          alt="ILWIR Sports"
-          width={320}
-          height={320}
-          initial={{ scale: 0.88, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-          className="h-40 w-40 shrink-0 rounded-3xl object-contain drop-shadow-[0_16px_36px_oklch(0.04_0.02_160/0.7)] drop-shadow-[0_0_28px_oklch(0.78_0.14_82/0.16)] sm:h-56 sm:w-56 md:h-64 md:w-64 lg:h-72 lg:w-72"
-        />
+        <picture className="contents">
+          <source srcSet={ilwirLogoWebp} type="image/webp" />
+          <motion.img
+            src={ilwirLogo}
+            alt="ILWIR Sports"
+            width={768}
+            height={512}
+            loading="eager"
+            decoding="async"
+            fetchPriority="high"
+            initial={{ scale: 0.88, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+            className="h-40 w-40 shrink-0 rounded-3xl object-contain drop-shadow-[0_16px_36px_oklch(0.04_0.02_160/0.7)] drop-shadow-[0_0_28px_oklch(0.78_0.14_82/0.16)] sm:h-56 sm:w-56 md:h-64 md:w-64 lg:h-72 lg:w-72"
+          />
+        </picture>
         <p className={`mt-4 sm:mt-6 ${AUTH_TOKENS.eyebrow}`}>{eyebrow}</p>
         <h1 className="mt-2.5 text-center font-display text-[26px] font-bold leading-[1.05] text-pearl sm:text-[32px] lg:text-[38px]">
           {title}

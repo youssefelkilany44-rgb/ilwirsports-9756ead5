@@ -17,7 +17,7 @@ import { withDeadline } from "@/lib/ssr-deadline";
 // the same released view (no metadata jsonb, no children), measured at the
 // view's floor, and it only runs when the visitor projection already missed
 // its deadline — so this is the fallback path's cost, not the normal path's.
-const STORE_SEO_DEADLINE_MS = 900;
+const STORE_SEO_DEADLINE_MS = 1200;
 
 // The crawlable list changes only when the catalogue does, but head() needs it
 // on every request whose visitor projection missed. Reading it AFTER the loader
@@ -33,16 +33,37 @@ let seoListCache: { startedAt: number; items: Promise<Array<Record<string, any>>
 // reads missed; a read that answered with nothing is believed, not overridden.
 let lastKnownCrawlableItems: Array<Record<string, any>> = [];
 
-function crawlableProducts(): Promise<Array<Record<string, any>>> {
+function refreshCrawlableProducts(): Promise<Array<Record<string, any>>> {
   const now = Date.now();
   if (seoListCache && now - seoListCache.startedAt < SEO_LIST_TTL_MS) return seoListCache.items;
-  const items = getStorefrontSeoProducts().catch(() => [] as Array<Record<string, any>>);
+  const items = getStorefrontSeoProducts()
+    .then((rows) => {
+      const list = Array.isArray(rows) ? rows : [];
+      // An answered empty list clears the stale rows: removed products must
+      // not keep advertising in JSON-LD.
+      lastKnownCrawlableItems = list;
+      return list;
+    })
+    .catch(() => [] as Array<Record<string, any>>);
   const entry = { startedAt: now, items };
   seoListCache = entry;
   items.then((rows) => {
     if (!rows.length && seoListCache === entry) seoListCache = null;
   });
   return items;
+}
+
+function crawlableProducts(): Promise<Array<Record<string, any>>> {
+  // Stale-while-revalidate: once this isolate has published a list, answer
+  // from it immediately and refresh in the background when the TTL lapses,
+  // instead of making head() wait on a slow read after the loader deadline.
+  if (lastKnownCrawlableItems.length) {
+    if (!seoListCache || Date.now() - seoListCache.startedAt >= SEO_LIST_TTL_MS) {
+      void refreshCrawlableProducts();
+    }
+    return Promise.resolve(lastKnownCrawlableItems);
+  }
+  return refreshCrawlableProducts();
 }
 
 export const Route = createFileRoute("/_tabs/store")({
