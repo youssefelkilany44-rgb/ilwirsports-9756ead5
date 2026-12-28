@@ -11,8 +11,11 @@ export const SITE_NAME = "ILWIRSPORTS.APP"
 // Legacy Lovable sender subdomain (kept exported for the marketing transport).
 export const SENDER_DOMAIN = "updates.ilwirsports.app"
 export const FROM_DOMAIN = "updates.ilwirsports.app"
-// Resend-verified sending domain (DKIM at resend._domainkey.auth.ilwirsports.app).
-export const RESEND_FROM_DOMAIN = "auth.ilwirsports.app"
+// Resend-verified sending domain in the account that owns RESEND_API_KEY.
+// (send.ilwirsports.app is verified in the support@ilwirsports.app account;
+// auth.ilwirsports.app is verified in a different Resend account and the
+// Worker's key cannot send from it - Resend returns 403 domain not verified.)
+export const RESEND_FROM_DOMAIN = "send.ilwirsports.app"
 export const RESEND_FROM = `${SITE_NAME} <noreply@${RESEND_FROM_DOMAIN}>`
 
 export type SendTemplateEmailResult =
