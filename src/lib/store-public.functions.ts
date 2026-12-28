@@ -411,22 +411,33 @@ export const getLiveStorefrontContent = createServerFn({ method: "GET" }).handle
  */
 export const getStorefrontSeoProducts = createServerFn({ method: "GET" }).handler(async () => {
   try {
-    const { getPublicStoreClient } = await import("@/lib/store-public-client.server");
-    const { PUBLIC_PRODUCTS_VIEW } = await import("@/lib/store-public-catalogue.server");
+    const { readEdgeCachedPublicSetting } = await import("@/lib/edge-public-settings.server");
     const { isPublicCatalogueEligible } = await import("@/lib/store-public-catalogue-eligibility");
-    const client = getPublicStoreClient();
-    const { data, error } = await client
-      .from(PUBLIC_PRODUCTS_VIEW)
-      .select("slug, title, price_cents, currency, thumb_url, preorder")
-      .order("created_at", { ascending: false })
-      .limit(50);
-    if (error) {
-      console.warn("[store] seo product list failed:", error.message);
-      return [];
-    }
-    return ((data ?? []) as Array<Record<string, any>>)
-      .filter(isPublicCatalogueEligible)
-      .filter((p) => typeof p?.slug === "string" && p.slug.length > 0);
+    // caches.default is shared across isolates in a colo, so a fresh isolate
+    // serves the crawlable list from the edge instead of paying a cold
+    // Supabase round trip inside head()'s deadline.
+    return await readEdgeCachedPublicSetting<Array<Record<string, any>>>(
+      "store:seo-products:v1",
+      async () => {
+        const { getPublicStoreClient } = await import("@/lib/store-public-client.server");
+        const { PUBLIC_PRODUCTS_VIEW } = await import("@/lib/store-public-catalogue.server");
+        const client = getPublicStoreClient();
+        const { data, error } = await client
+          .from(PUBLIC_PRODUCTS_VIEW)
+          .select("slug, title, price_cents, currency, thumb_url, preorder")
+          .order("created_at", { ascending: false })
+          .limit(50);
+        if (error) {
+          console.warn("[store] seo product list failed:", error.message);
+          // Throw so the edge cache stores nothing for a failed read.
+          throw new Error(error.message);
+        }
+        return ((data ?? []) as Array<Record<string, any>>)
+          .filter(isPublicCatalogueEligible)
+          .filter((p) => typeof p?.slug === "string" && p.slug.length > 0);
+      },
+      [] as Array<Record<string, any>>,
+    );
   } catch (e) {
     console.warn("[store] seo product list threw:", (e as Error).message);
     return [];

@@ -1223,7 +1223,7 @@ function CommerceSupportFooter({ hasBottomNav }: { hasBottomNav: boolean }) {
   return (
     <footer aria-label={t("footer.ariaHelpPolicies")} className={"mx-auto max-w-2xl px-5 pt-3 text-mist " + (hasBottomNav ? "pb-24" : "pb-[calc(2rem+var(--pdp-buy-bar-height,0px))]")}>
       <ul className="flex flex-wrap items-center justify-center gap-x-4 text-xs">
-        {links.map(link => <li key={link.href}><a href={link.href} className="inline-flex min-h-11 items-center underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-gold">{link.label}</a></li>)}
+        {links.map(link => <li key={link.href}><a href={link.href} className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-gold">{link.label}</a></li>)}
       </ul>
     </footer>
   );
@@ -1272,7 +1272,7 @@ function SiteFooterLinks({ hasBottomNav }: { hasBottomNav: boolean }) {
           <li key={h.href}>
             <a
               href={h.href}
-              className="inline-flex min-h-11 items-center rounded-full border border-gold/20 bg-card/40 px-3 text-pearl transition hover:border-gold/40"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border border-gold/20 bg-card/40 px-3 text-pearl transition hover:border-gold/40"
             >
               {h.label}
             </a>

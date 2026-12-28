@@ -157,7 +157,7 @@ export function TopBar() {
             "linear-gradient(90deg, transparent, color-mix(in oklab, var(--tab-accent) 60%, transparent), transparent)",
         }}
       />
-      <Link to="/" className="tap-44 flex min-w-0 items-center gap-2 shrink-0">
+      <Link to="/" className="tap-44 -my-1 flex min-h-11 min-w-11 items-center gap-2 shrink-0">
         <div className="relative grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-emerald">
           <span className="font-display text-sm font-bold text-primary-foreground">I</span>
         </div>
@@ -205,7 +205,7 @@ export function TopBar() {
             whileTap={tap}
             transition={transitions.spring}
             className={cn(
-              "tap-44 cursor-pointer group flex items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] transition-colors sm:px-3 sm:py-1.5 sm:text-[11px] sm:tracking-[0.18em]",
+              "tap-44 -my-1.5 cursor-pointer group flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-full border px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] transition-colors sm:px-3 sm:py-1.5 sm:text-[11px] sm:tracking-[0.18em]",
               barakah
                 ? "border-gold/50 bg-gold/10 text-gold glow-gold-sm premium-shine"
                 : "border-transparent bg-transparent text-mist hover:text-pearl",
