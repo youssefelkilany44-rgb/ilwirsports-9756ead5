@@ -1,0 +1,41 @@
+name: tmp-login-speed
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Pillow
+        run: python3 -m pip install --quiet pillow
+
+      - name: Apply patches and optimize assets
+        run: python3 scripts/tmp-login-speed-patch.py
+
+      - name: Commit branch and remove temp files from main
+        run: |
+          set -euo pipefail
+          git config user.name "pally-bot"
+          git config user.email "pally-bot@users.noreply.github.com"
+          git rm -f .github/workflows/tmp-login-speed.yml scripts/tmp-login-speed-patch.py
+          git checkout -b perf/login-speed
+          git add -A
+          git commit -m "perf(login): shrink logo/stadium assets, 44px tap targets, edge-cache store SEO list"
+          git push origin perf/login-speed --force
+          git checkout -B main origin/main
+          git rm -f .github/workflows/tmp-login-speed.yml scripts/tmp-login-speed-patch.py
+          git commit -m "chore: remove temp login-speed workflow"
+          git push origin main
