@@ -1,0 +1,46 @@
+name: tmp-626-empty-seo
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Apply fix on perf/login-speed
+        run: |
+          set -euo pipefail
+          git fetch origin perf/login-speed
+          git checkout -B perf/login-speed origin/perf/login-speed
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('src/routes/_tabs.store.tsx')
+          t = p.read_text(encoding='utf-8')
+          old = "      const list = Array.isArray(rows) ? rows : [];\n      if (list.length) lastKnownCrawlableItems = list;\n      return list;"
+          new = "      const list = Array.isArray(rows) ? rows : [];\n      // An answered empty list clears the stale rows: removed products must\n      // not keep advertising in JSON-LD.\n      lastKnownCrawlableItems = list;\n      return list;"
+          if t.count(old) != 1:
+              raise SystemExit('PATCH FAILED: expected 1 match, found %d' % t.count(old))
+          p.write_text(t.replace(old, new, 1), encoding='utf-8')
+          print('patched _tabs.store.tsx')
+          PY
+          git config user.name "pally-bot"
+          git config user.email "pally-bot@users.noreply.github.com"
+          git add src/routes/_tabs.store.tsx
+          git commit -m "fix(store): clear stale SEO rows on an empty refresh (codex P2)"
+          git push origin perf/login-speed
+
+      - name: Remove temp workflow from main
+        run: |
+          set -euo pipefail
+          git checkout -B main origin/main
+          git rm -f .github/workflows/tmp-626-empty-seo.yml
+          git commit -m "chore: remove temp 626 fix workflow"
+          git push origin main
