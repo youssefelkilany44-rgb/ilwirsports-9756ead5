@@ -39,7 +39,9 @@ function refreshCrawlableProducts(): Promise<Array<Record<string, any>>> {
   const items = getStorefrontSeoProducts()
     .then((rows) => {
       const list = Array.isArray(rows) ? rows : [];
-      if (list.length) lastKnownCrawlableItems = list;
+      // An answered empty list clears the stale rows: removed products must
+      // not keep advertising in JSON-LD.
+      lastKnownCrawlableItems = list;
       return list;
     })
     .catch(() => [] as Array<Record<string, any>>);
