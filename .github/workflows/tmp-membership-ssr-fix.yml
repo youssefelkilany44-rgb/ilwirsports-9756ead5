@@ -1,0 +1,23 @@
+name: tmp membership ssr prices patch
+on:
+  push:
+    branches: [ "fix/membership-ssr-prices" ]
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/membership-ssr-prices
+      - name: Patch membership route
+        run: |
+          python3 .tmp-membership-ssr-fix.py
+          git config user.name "pally-bot"
+          git config user.email "pally-bot@users.noreply.github.com"
+          git rm -q .github/workflows/tmp-membership-ssr-fix.yml .tmp-membership-ssr-fix.py
+          git add src/routes/membership.tsx src/components/membership/CountUpNumber.tsx src/lib/membership-seo.ts src/test/membership-ssr-prices.test.tsx
+          git diff --cached --quiet && echo "no changes" && exit 0
+          git commit -m "fix(membership): render plan prices in SSR HTML + pricing JSON-LD"
+          git push
