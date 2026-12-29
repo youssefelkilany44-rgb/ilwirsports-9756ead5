@@ -13,6 +13,7 @@ import { getStoredAdsChoice } from "./AdSenseLoader";
 import { AdRegionContext } from "./AdRegionContext";
 import { mayServeApprovedInlineDisplay } from "@/lib/publisher-display-policy";
 import { parseAdcashDisplayZoneId } from "@/lib/ad-provider";
+import { runAfterWindowLoad } from "@/lib/defer-third-party";
 
 export const ADCASH_OWNER_DISPLAY_ZONE = "12481058";
 export const ADCASH_DISPLAY_SIZE = { width: 336, height: 280 } as const;
@@ -88,6 +89,7 @@ export function AdcashDisplaySlot({ enabled, zoneId, placement = "footer" }: {
     }, 12000);
     const id = target.id;
     let active = true;
+    let existing: HTMLScriptElement | null = null;
     const run = () => {
       if (!active || !target.isConnected || !id) return;
       try {
@@ -101,23 +103,30 @@ export function AdcashDisplaySlot({ enabled, zoneId, placement = "footer" }: {
       setIsLoading(false);
       console.warn("[adcash] Display library unavailable; check browser blocking, CSP, or zone review");
     };
-    const existing = document.getElementById("aclib") as HTMLScriptElement | null;
-    if ((window as AdcashWindow).aclib?.runBanner) {
-      run();
-    } else if (existing) {
-      existing.addEventListener("load", run, { once: true });
-      existing.addEventListener("error", onLibraryError, { once: true });
-    } else {
-      const script = document.createElement("script");
-      script.id = "aclib";
-      script.async = true;
-      script.src = ADCASH_LIBRARY_URL;
-      script.addEventListener("load", run, { once: true });
-      script.addEventListener("error", onLibraryError, { once: true });
-      document.head.appendChild(script);
-    }
+    const start = () => {
+      if (!active) return;
+      existing = document.getElementById("aclib") as HTMLScriptElement | null;
+      if ((window as AdcashWindow).aclib?.runBanner) {
+        run();
+      } else if (existing) {
+        existing.addEventListener("load", run, { once: true });
+        existing.addEventListener("error", onLibraryError, { once: true });
+      } else {
+        const script = document.createElement("script");
+        script.id = "aclib";
+        script.async = true;
+        script.src = ADCASH_LIBRARY_URL;
+        script.addEventListener("load", run, { once: true });
+        script.addEventListener("error", onLibraryError, { once: true });
+        document.head.appendChild(script);
+      }
+    };
+    // Third-party ad library is fetched only after the page has loaded, so a
+    // slow acscdn/yamaexchange never delays the window load event on cold visits.
+    const cancelDefer = runAfterWindowLoad(start, 1200);
     return () => {
       active = false;
+      cancelDefer();
       window.clearTimeout(timeoutId);
       existing?.removeEventListener("load", run);
       existing?.removeEventListener("error", onLibraryError);
