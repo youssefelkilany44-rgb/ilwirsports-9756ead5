@@ -10,7 +10,6 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { authBoot } from "@/lib/auth-boot";
 import { captureMembershipAttempt, dismissMembershipAttempt, membershipAttemptCurrent, requestMembershipCheckout, readMembershipAttempt, persistMembershipAttempt, retireMembershipCreationAttempt, sameMembershipAttempt, type MembershipAttempt } from "@/lib/membership-checkout-client";
-import { motion, AnimatePresence } from "framer-motion";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { getMyEndedMembership } from "@/lib/membership-lifecycle.functions";
@@ -33,6 +32,12 @@ import {
   type PerkKey,
 } from "@/lib/membership-perks";
 import { TiltCard } from "@/components/membership/TiltCard";
+import { CountUpNumber } from "@/components/membership/CountUpNumber";
+import {
+  MEMBERSHIP_PAGE_DESCRIPTION,
+  MEMBERSHIP_PAGE_URL,
+  membershipPricingJsonLd,
+} from "@/lib/membership-seo";
 import { PerkComingSoonBadge } from "@/components/membership/PerkAvailability";
 import { SecureCheckoutHandoff } from "@/components/membership/SecureCheckoutHandoff";
 import { Button } from "@/components/ui/button";
@@ -66,13 +71,19 @@ export const Route = createFileRoute("/membership")({
       { title: "Choose your level — ILWIR Membership" },
       {
         name: "description",
-        content:
-          "ILWIR+, Pro and Elite. Identity, hosting power and giving. Worship features always free.",
+        content: MEMBERSHIP_PAGE_DESCRIPTION,
       },
       { property: "og:title", content: "Choose your level — ILWIR" },
       {
         property: "og:description",
         content: "Belong, compete, lead & give. Cancel anytime — no lock-in.",
+      },
+    ],
+    links: [{ rel: "canonical", href: MEMBERSHIP_PAGE_URL }],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify(membershipPricingJsonLd()),
       },
     ],
   }),
@@ -196,23 +207,6 @@ const TIER_DETAILS: Record<
     reframe: () => "membership.tier.elite.reframe",
   },
 };
-
-function CountUp({ value }: { value: number }) {
-  return (
-    <AnimatePresence mode="popLayout">
-      <motion.span
-        key={value}
-        initial={{ y: 12, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        exit={{ y: -12, opacity: 0 }}
-        transition={{ duration: 0.25, ease: "easeOut" }}
-        className="inline-block tabular-nums"
-      >
-        {value}
-      </motion.span>
-    </AnimatePresence>
-  );
-}
 
 function MembershipPage() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
@@ -958,8 +952,11 @@ function MembershipLanding() {
 
                     <div className="mt-5 flex items-baseline gap-1">
                       <span className="text-sm text-muted-foreground">RM</span>
-                      <span className="text-5xl font-bold tracking-tight">
-                        <CountUp value={price} />
+                      <span
+                        className="text-5xl font-bold tracking-tight"
+                        data-testid={`membership-price-${tier}`}
+                      >
+                        <CountUpNumber value={price} />
                       </span>
                       <span className="text-sm text-muted-foreground">
                         /{cycle === "yearly" ? "yr" : "mo"}
