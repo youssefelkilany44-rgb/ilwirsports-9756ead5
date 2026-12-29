@@ -7,6 +7,8 @@
  *   only an explicit "granted" value yields consent. Missing, corrupted, or
  *   unreadable storage fails closed to "denied" per GDPR / Consent Mode v2.
  *   Other surfaces can flip it with `setAdsConsent(...)`.
+ * - Loads the SDK only AFTER the window `load` event so a slow ad network
+ *   never delays the page's load time on a cold visit.
  * - On script load failure (network block, ad-blocker, CSP), sets a global
  *   `window.__ilwirAdsBlocked = true` and dispatches `ilwir:ads-failed` so
  *   ad slot components can render a tiny in-app fallback instead of crashing.
@@ -20,6 +22,7 @@ import { adsReviewMode, adsenseLoaderAllowed } from "@/lib/ads-config";
 import type { AdProvider } from "@/lib/ad-provider";
 import { isAdForbiddenRoute, isAdSenseVerificationRoute } from "@/lib/worship-privacy";
 import { isPublicReviewReaderPath } from "@/lib/article-review-ads";
+import { runAfterWindowLoad } from "@/lib/defer-third-party";
 
 const SRC =
   "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8601180242474373";
@@ -252,10 +255,16 @@ export function AdSenseLoader({ pathname, allowPublicReviewArticle = false, prov
     // routes so Google can check ownership, but adsAllowedOnRoute() prevents
     // EVERY actual ad unit / adsbygoogle.push() during account review.
     // Consent Mode defaults are installed before this script in RootShell.
+    // The SDK is appended only after window load so it cannot delay the page's
+    // load event; the metadata tag and consent defaults are already in the HTML.
     if (adsReviewMode()) {
-      injectOnce();
-      pushDebug({ ts: Date.now(), level: "info", message: "review-only AdSense bootstrap; no ad units" });
-      return;
+      runAfterWindowLoad(() => {
+        if (tcfHandle.active) injectOnce();
+      });
+      pushDebug({ ts: Date.now(), level: "info", message: "review-only AdSense bootstrap; no ad units; deferred until load" });
+      return () => {
+        tcfHandle.active = false;
+      };
     }
     if (getAdsConsent() !== "granted") {
       // Denied is not a no-op: the SSR head tag is already on the page, so we
@@ -267,12 +276,17 @@ export function AdSenseLoader({ pathname, allowPublicReviewArticle = false, prov
       return;
     }
     const w = window as unknown as { requestIdleCallback?: (cb: () => void) => number };
-    const run = () => injectOnce();
-    if (typeof w.requestIdleCallback === "function") {
-      w.requestIdleCallback(run);
-    } else {
-      window.setTimeout(run, 1200);
-    }
+    const run = () => {
+      if (!tcfHandle.active) return;
+      injectOnce();
+    };
+    runAfterWindowLoad(() => {
+      if (typeof w.requestIdleCallback === "function") {
+        w.requestIdleCallback(run);
+      } else {
+        window.setTimeout(run, 1200);
+      }
+    });
 
     // IAB Europe TCF v2.2 CMP Integration (Google Certified CMP Partner)
     if (typeof window !== "undefined") {
@@ -308,8 +322,13 @@ export function AdSenseLoader({ pathname, allowPublicReviewArticle = false, prov
 
     const onConsent = (e: Event) => {
       const next = (e as CustomEvent<AdsConsent>).detail;
-      if (next === "granted") injectOnce();
-      else removeAdSenseScript();
+      if (next === "granted") {
+        runAfterWindowLoad(() => {
+          if (tcfHandle.active) injectOnce();
+        }, 0);
+      } else {
+        removeAdSenseScript();
+      }
     };
     window.addEventListener("ilwir:ads-consent", onConsent);
     return () => {
