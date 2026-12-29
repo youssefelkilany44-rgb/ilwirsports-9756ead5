@@ -149,7 +149,10 @@ function ClubsPage() {
       }
     },
     // "My clubs" has its own source; do not pay for a browse query behind it.
-    enabled: tab !== "mine",
+    // Guests see the sign-in empty state below; the browse read requires a
+    // session, so firing it signed-out only returns 401 and logs a console
+    // error (29 Dec health report). Guard it until a user is present.
+    enabled: tab !== "mine" && !!user,
   });
 
   const isMine = tab === "mine";

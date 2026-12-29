@@ -103,6 +103,12 @@ export function RootShell({
       suppressHydrationWarning
     >
       <head>
+        {/* Warm DNS/TLS to the ad + analytics origins while the document is
+            parsing. Preconnect never blocks rendering or the load event; the
+            scripts themselves are appended after `load` below. */}
+        <link rel="preconnect" href="https://www.googletagmanager.com" />
+        <link rel="preconnect" href="https://pagead2.googlesyndication.com" />
+        <link rel="dns-prefetch" href="https://acscdn.com" />
         {loadEzoicConnection ? (
           <>
             {/* Ezoic official Step 2 connection. Gatekeeper FIRST and static in
@@ -169,13 +175,19 @@ export function RootShell({
         ) : null}
         {/* Google Consent Mode v2 bootstrap — the FIRST executable script.
             Sets consent defaults, THEN appends gtag.js and (only while ads are
-            enabled) adsbygoogle.js.
+            enabled) adsbygoogle.js AFTER the window `load` event.
 
             Both tags used to be declared as route head() scripts, but React 19
             hoists `<script async src>` above every inline script in <head>, so
             no "default" could ever run first — measured, not assumed. Appending
             the tags from inside this script is the only ordering React cannot
             reshuffle.
+
+            They are also deferred until after `load` (plus a short idle delay):
+            a cold mobile trace on 29 Dec 2026 showed gtag.js taking 8.2s and
+            adsbygoogle.js 7.6s and holding the load event open until 17.7s.
+            Consent Mode defaults + config still queue immediately in dataLayer,
+            so the deferred load is identical in effect.
 
             ADS_ENABLED=false (owner decision 2026-09-19): the adsbygoogle tag is
             NOT appended — no ad script loads anywhere. The Consent Mode default
@@ -200,18 +212,31 @@ export function RootShell({
                 "ad_storage:'granted',ad_user_data:'granted',ad_personalization:'granted',analytics_storage:'granted'" +
                 "});" +
                 "gtag('js',new Date());gtag('config','G-275K6EML37');" +
-                "(function(){var d=document,h=d.head;" +
-                "function add(src,co){var s=d.createElement('script');s.async=true;s.src=src;" +
+                "(function(){function load(){var h=document.head;" +
+                "function add(src,co){var s=document.createElement('script');s.async=true;s.src=src;" +
                 "if(co){s.crossOrigin='anonymous';}h.appendChild(s);}" +
                 "add('https://www.googletagmanager.com/gtag/js?id=G-275K6EML37',false);" +
                 (loadAdSenseCode
-                  ? "add('https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8601180242474373',true);" +
-                    "})();"
-                  : "})();"),
+                  ? "add('https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8601180242474373',true);"
+                  : "") +
+                "}" +
+                "if(document.readyState==='complete'){setTimeout(load,1500);}" +
+                "else{window.addEventListener('load',function(){setTimeout(load,1500);},{once:true});}" +
+                "})();",
             }}
           />
         ) : null}
-        {headContent === undefined ? <HeadContent /> : headContent}
+        {/* assetCrossOrigin="anonymous" on script assets: the SSR manifest
+            emits `<link rel="modulepreload" href="/assets/…">` WITHOUT a
+            crossorigin attribute while module scripts are fetched in CORS
+            mode, so Chrome did not reuse the preload and downloaded the 2 MB
+            entry bundle twice on a cold visit (29 Dec trace: 6.5s preload +
+            14.5s duplicate script). Matching the fetch mode makes one fetch. */}
+        {headContent === undefined ? (
+          <HeadContent assetCrossOrigin={{ script: "anonymous" }} />
+        ) : (
+          headContent
+        )}
       </head>
       <body suppressHydrationWarning>
         {children}
