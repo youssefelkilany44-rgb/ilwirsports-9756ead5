@@ -8,6 +8,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Plus, Search, Crown, KeyRound, Compass } from "lucide-react";
 import { FloatingActionButton } from "@/components/layout/FloatingActionButton";
 import { listClubs, listMyClubs } from "@/lib/clubs.functions";
+import { listPublicClubs } from "@/lib/clubs-public.functions";
 import { useAuth } from "@/lib/auth";
 import { isAuthError, withAuthFallbackArray } from "@/lib/query-client";
 import { markAuthLapse, useIsAuthLapsed } from "@/lib/auth-lapse";
@@ -82,6 +83,7 @@ function ClubsPage() {
   const debouncedSearch = useDebounce(search, 300);
   const fetchMy = useServerFn(listMyClubs);
   const fetchAll = useServerFn(listClubs);
+  const fetchPublic = useServerFn(listPublicClubs);
   const lapsed = useIsAuthLapsed();
 
   // One clock for the whole render pass: two cards must never disagree about
@@ -109,7 +111,7 @@ function ClubsPage() {
     isError,
     refetch,
   } = useQuery({
-    queryKey: ["clubs", kind, debouncedSearch, sportId, city],
+    queryKey: ["clubs", user ? "auth" : "guest", kind, debouncedSearch, sportId, city],
     queryFn: async () => {
       // 2026-12-15: this used to run through withAuthFallbackArray, which turns a
       // read that did not happen into an empty array. On a public browse that is
@@ -123,14 +125,26 @@ function ClubsPage() {
       // the sign-in state is unchanged. "My clubs" keeps the auth fallback
       // above: that read is genuinely auth-gated and has no public meaning.
       try {
-        const v = await fetchAll({
-          data: {
-            kind,
-            ...(debouncedSearch ? { search: debouncedSearch } : {}),
-            ...(sportId ? { sport_id: sportId } : {}),
-            ...(city ? { city } : {}),
-          },
-        });
+        // 31 Dec: signed-out visitors browse public clubs again (advisor item
+        // 8). listClubs is auth-gated, so guests read through listPublicClubs,
+        // which returns only public, unsuspended community clubs — no member
+        // data, chat or join. Joining still asks for sign-in.
+        const v = user
+          ? await fetchAll({
+              data: {
+                kind,
+                ...(debouncedSearch ? { search: debouncedSearch } : {}),
+                ...(sportId ? { sport_id: sportId } : {}),
+                ...(city ? { city } : {}),
+              },
+            })
+          : await fetchPublic({
+              data: {
+                ...(debouncedSearch ? { search: debouncedSearch } : {}),
+                ...(sportId ? { sport_id: sportId } : {}),
+                ...(city ? { city } : {}),
+              },
+            });
         if (Array.isArray(v)) return v as ClubCardData[];
         // A non-array payload is the shape this server fn resolves with for a
         // guest or a lapsed session, not a failed read. Without this branch the
@@ -149,10 +163,9 @@ function ClubsPage() {
       }
     },
     // "My clubs" has its own source; do not pay for a browse query behind it.
-    // Guests see the sign-in empty state below; the browse read requires a
-    // session, so firing it signed-out only returns 401 and logs a console
-    // error (29 Dec health report). Guard it until a user is present.
-    enabled: tab !== "mine" && !!user,
+    // The browse read now has a public path for guests (listPublicClubs), so
+    // it runs for everyone on the explore tab.
+    enabled: tab !== "mine",
   });
 
   const isMine = tab === "mine";
@@ -376,24 +389,6 @@ function ClubsPage() {
           )
         ) : lapsed && shown.length === 0 ? (
           <AuthLapseEmpty />
-        ) : shown.length === 0 && !user ? (
-          // A guest is not "nobody has opened a chapter". The browse read has
-          // no public answer for a signed-out visitor, and rendering that as an
-          // empty shelf tells them the clubs do not exist while two do. Say
-          // what is true and offer the door.
-          <div className="rounded-2xl border border-dashed border-gold/25 bg-card/40 p-8 text-center">
-            <KeyRound className="mx-auto h-5 w-5 text-gold" strokeWidth={2} />
-            <p className="mt-3 font-display text-base font-semibold text-pearl">
-              {t("clubs.signIn.title")}
-            </p>
-            <p className="mt-1.5 text-xs text-mist">{t("clubs.signIn.body")}</p>
-            <Link
-              to="/login"
-              className="mt-4 inline-flex min-h-9 items-center rounded-full border border-emerald-core/40 bg-emerald-core/10 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-emerald-glow"
-            >
-              {t("clubs.signIn.cta")}
-            </Link>
-          </div>
         ) : shown.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-gold/25 bg-card/40 p-8 text-center">
             <KeyRound className="mx-auto h-5 w-5 text-gold" strokeWidth={2} />
