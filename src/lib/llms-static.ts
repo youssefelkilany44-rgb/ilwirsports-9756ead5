@@ -13,6 +13,9 @@
  *
  * 31 Dec 2026: sizing claim corrected — only ILWIR Obsidian Energy comes in
  * garment sizes XS–6XL; the 5-in-1 Football Set has no garment size.
+ *
+ * 1 Jan 2027: Obsidian Energy package names matched to the live packages —
+ * The Signal Jersey, The Match Kit, The Complete Player System.
  */
 export const LLMS_CURATED = `# ILWIR SPORTS
 
@@ -73,9 +76,9 @@ and kits come in sizes XS–6XL; the 5-in-1 Football Set is sold as 1, 2 or 3 se
 
 - [Store](/store): The full ILWIR catalog and current kit drops.
 - [ILWIR Obsidian Energy](/product/ilwir-obsidian-energy) — the flagship drop, available as three packages:
-  - Signal Jersey — the match jersey on its own.
-  - Match Kit — jersey plus matching shorts.
-  - Complete System — the full kit for players who want everything.
+  - The Signal Jersey — the match jersey on its own.
+  - The Match Kit — jersey plus matching shorts.
+  - The Complete Player System — the full kit for players who want everything.
 - XP Power-Ups: digital boosts that accelerate a player's profile, reputation, and standing.
 - Sizing: ILWIR Obsidian Energy comes in sizes XS to 6XL; the 5-in-1 Football Set has no garment size. Check each product page for its options.
 - Partner storefront: Little Egypt Shop — faith-and-culture lifestyle pieces alongside ILWIR sport.
