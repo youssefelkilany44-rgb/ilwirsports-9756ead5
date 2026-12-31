@@ -1,7 +1,7 @@
 /**
  * R173 — Dynamic /.well-known/acp.json (Agentic Commerce Protocol feed).
  * Authoritatively denominated in MYR (Malaysia), enable_checkout derived from public catalogue data only,
- * includes free digital products cleanly, omits bogus slug GTINs, and never caches stale edits.
+ * includes free digital products cleanly, omits bogus slug GTIns, and never caches stale edits.
  */
 import { createFileRoute } from "@tanstack/react-router";
 import type {} from "@tanstack/react-start";
@@ -42,7 +42,7 @@ export const Route = createFileRoute("/.well-known/acp.json")({
                 .limit(200),
               supabaseAdmin
                 .from("shipping_rates")
-                .select("region, flat_rate_cents, free_over_cents"),
+                .select("region, rate_cents, free_above_cents"),
             ]);
 
           if (pErr) throw pErr;
@@ -110,10 +110,10 @@ export const Route = createFileRoute("/.well-known/acp.json")({
             },
             shipping_rates: (rates ?? []).map((r: any) => ({
               region: r.region,
-              flat_rate_myr: (Number(r.flat_rate_cents ?? 0) / 100).toFixed(2),
+              flat_rate_myr: (Number(r.rate_cents ?? 0) / 100).toFixed(2),
               free_over_myr:
-                typeof r.free_over_cents === "number" && r.free_over_cents > 0
-                  ? (r.free_over_cents / 100).toFixed(2)
+                typeof r.free_above_cents === "number" && r.free_above_cents > 0
+                  ? (r.free_above_cents / 100).toFixed(2)
                   : null,
             })),
             generated_at: new Date().toISOString(),

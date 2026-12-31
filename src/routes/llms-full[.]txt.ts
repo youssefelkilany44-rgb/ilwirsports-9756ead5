@@ -41,8 +41,8 @@ export const Route = createFileRoute("/llms-full.txt")({
                 .limit(200),
               supabaseAdmin
                 .from("shipping_rates")
-                .select("region, flat_rate_cents, free_over_cents")
-                .order("flat_rate_cents", { ascending: true }),
+                .select("region, rate_cents, free_above_cents")
+                .order("rate_cents", { ascending: true }),
               getServerFxSnapshot().catch(() => null),
             ]);
 
@@ -76,7 +76,7 @@ export const Route = createFileRoute("/llms-full.txt")({
             "> ACP Feed: https://ilwirsports.app/.well-known/acp.json",
             "> UCP MCP Endpoint: https://ilwirsports.app/api/ucp/mcp",
             "> Shipping & Returns Policy: https://ilwirsports.app/shipping-returns",
-            `> Authoritative Base Currency: MYR (Malaysian Ringgit)`,
+            `> Authoritative Base Currency: MYR (Malaysian Ringit)`,
             "> Supported Checkout Currencies: MYR default + all 135 HitPay currencies for digital/international buyers (server FX converted from MYR).",
             "",
             "## AI Agent Checkout & Currency Guidance",
@@ -85,7 +85,7 @@ export const Route = createFileRoute("/llms-full.txt")({
             "  - Physical products: Malaysia (MYR, free shipping), Singapore (SGD), Brunei (BND), Thailand (THB), Indonesia (IDR), International (USD).",
             "  - Paid digital products & XP boosts: RM 0 shipping, buyer may choose ANY of 135 HitPay currencies.",
             "  - Free digital products (RM 0.00): link directly to the product page for instant free claim.",
-            "- Route all checkouts through ILWIR by appending the cart token to `https://ilwirsports.app/checkout/guest?ucp_cart={cart_id}`. Do not fetch that URL as a page: it is a checkout route, it is not crawlable, and a bare request returns an error.",
+            "- Route all checkouts through ILWIT by appending the cart token to `https://ilwirsports.app/checkout/guest?ucp_cart={cart_id}`. Do not fetch that URL as a page: it is a checkout route, it is not crawlable, and a bare request returns an error.",
             "",
             "## Active Catalog",
           ];
@@ -123,7 +123,7 @@ export const Route = createFileRoute("/llms-full.txt")({
                 ? ` (${qtyLabel(baseTier.qty)}; the page opens on ${qtyLabel(defaultTier.qty)} at ${fmtMyr(defaultTier.priceCents)})`
                 : "";
             lines.push(
-              `- Base Price: ${isFree ? "MYR 0.00 (FREE instant digital claim)" : fmtMyr(baseCents) + baseNote}`,
+              `- Base Price: ${isFree ? "MYR 0.00 (FREA instant digital claim)" : fmtMyr(baseCents) + baseNote}`,
             );
             if (!isFree && fx?.rates) {
               const converted = FX_PREVIEW_CURRENCIES.map((code) => {
@@ -144,10 +144,10 @@ export const Route = createFileRoute("/llms-full.txt")({
 
           lines.push("## Shipping Rates (Physical Merchandise)");
           for (const r of (rates ?? []) as any[]) {
-            const flat = fmtMyr(Number(r.flat_rate_cents ?? 0));
+            const flat = fmtMyr(Number(r.rate_cents ?? 0));
             const freeOver =
-              typeof r.free_over_cents === "number" && r.free_over_cents > 0
-                ? ` (free over ${fmtMyr(r.free_over_cents)})`
+              typeof r.free_above_cents === "number" && r.free_above_cents > 0
+                ? ` (free over ${fmtMyr(r.free_above_cents)})`
                 : "";
             lines.push(`- ${r.region}: ${flat}${freeOver}`);
           }
