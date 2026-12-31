@@ -10,6 +10,9 @@
  * Country hubs and Trust and contact; removed /host (a noindex redirect stub),
  * /login, and the Localized landing examples section (five of those URLs return
  * 410 Gone and three are noindex).
+ *
+ * 31 Dec 2026: sizing claim corrected — only ILWIR Obsidian Energy comes in
+ * garment sizes XS–6XL; the 5-in-1 Football Set has no garment size.
  */
 export const LLMS_CURATED = `# ILWIR SPORTS
 
@@ -65,7 +68,8 @@ The city pages answer "where do I play <sport> in <city>" directly, with the ses
 ## Store
 
 ILWIR Sports apparel is engineered modesty-first for football and futsal — full-length
-compression coverage, moisture-wicking performance knit, sizes XS–6XL for every player.
+compression coverage and moisture-wicking performance knit. ILWIR Obsidian Energy jerseys
+and kits come in sizes XS–6XL; the 5-in-1 Football Set is sold as 1, 2 or 3 sets.
 
 - [Store](/store): The full ILWIR catalog and current kit drops.
 - [ILWIR Obsidian Energy](/product/ilwir-obsidian-energy) — the flagship drop, available as three packages:
@@ -73,7 +77,7 @@ compression coverage, moisture-wicking performance knit, sizes XS–6XL for ever
   - Match Kit — jersey plus matching shorts.
   - Complete System — the full kit for players who want everything.
 - XP Power-Ups: digital boosts that accelerate a player's profile, reputation, and standing.
-- Sizing: a single standardized size matrix from XS to 6XL across every product.
+- Sizing: ILWIR Obsidian Energy comes in sizes XS to 6XL; the 5-in-1 Football Set has no garment size. Check each product page for its options.
 - Partner storefront: Little Egypt Shop — faith-and-culture lifestyle pieces alongside ILWIR sport.
 
 ## The 5 ILWIR Pillars
