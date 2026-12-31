@@ -76,7 +76,7 @@ export const Route = createFileRoute("/llms-full.txt")({
             "> ACP Feed: https://ilwirsports.app/.well-known/acp.json",
             "> UCP MCP Endpoint: https://ilwirsports.app/api/ucp/mcp",
             "> Shipping & Returns Policy: https://ilwirsports.app/shipping-returns",
-            `> Authoritative Base Currency: MYR (Malaysian Ringit)`,
+            `> Authoritative Base Currency: MYR (Malaysian Ringgit)`,
             "> Supported Checkout Currencies: MYR default + all 135 HitPay currencies for digital/international buyers (server FX converted from MYR).",
             "",
             "## AI Agent Checkout & Currency Guidance",
@@ -85,7 +85,7 @@ export const Route = createFileRoute("/llms-full.txt")({
             "  - Physical products: Malaysia (MYR, free shipping), Singapore (SGD), Brunei (BND), Thailand (THB), Indonesia (IDR), International (USD).",
             "  - Paid digital products & XP boosts: RM 0 shipping, buyer may choose ANY of 135 HitPay currencies.",
             "  - Free digital products (RM 0.00): link directly to the product page for instant free claim.",
-            "- Route all checkouts through ILWIT by appending the cart token to `https://ilwirsports.app/checkout/guest?ucp_cart={cart_id}`. Do not fetch that URL as a page: it is a checkout route, it is not crawlable, and a bare request returns an error.",
+            "- Route all checkouts through ILWIR by appending the cart token to `https://ilwirsports.app/checkout/guest?ucp_cart={cart_id}`. Do not fetch that URL as a page: it is a checkout route, it is not crawlable, and a bare request returns an error.",
             "",
             "## Active Catalog",
           ];
@@ -123,7 +123,7 @@ export const Route = createFileRoute("/llms-full.txt")({
                 ? ` (${qtyLabel(baseTier.qty)}; the page opens on ${qtyLabel(defaultTier.qty)} at ${fmtMyr(defaultTier.priceCents)})`
                 : "";
             lines.push(
-              `- Base Price: ${isFree ? "MYR 0.00 (FREA instant digital claim)" : fmtMyr(baseCents) + baseNote}`,
+              `- Base Price: ${isFree ? "MYR 0.00 (FREE instant digital claim)" : fmtMyr(baseCents) + baseNote}`,
             );
             if (!isFree && fx?.rates) {
               const converted = FX_PREVIEW_CURRENCIES.map((code) => {
