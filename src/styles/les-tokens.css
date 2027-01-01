@@ -78,3 +78,32 @@
 ) {
   color: var(--ilwir-button) !important;
 }
+
+/* Option cards that use a faint emerald tint gradient (e.g. the Match Kit card
+   bg-gradient-to-b from-emerald-400/[0.06], the 1-set bundle card) are
+   <button> elements. The rev-4 CTA rule in styles.css paints any button with
+   a class containing from-emerald- solid dark green (#006D49) with white text,
+   which left those cards dark-on-dark at ~1.0-2.5:1 contrast. Restore the white
+   card surface and normal ink for low-opacity emerald tints only; solid CTA
+   buttons are untouched. Doubled selector beats the single-class rev-4 rule. */
+.ilwir-store-light.ilwir-store-light :where(button, a[role="button"]):where(
+  [class*="from-emerald-400/[0."],
+  [class*="from-emerald-500/[0."],
+  [class*="from-emerald-600/[0."],
+  [class*="bg-emerald-400/[0."],
+  [class*="bg-emerald-500/[0."],
+  [class*="bg-emerald-600/[0."],
+  [class*="from-emerald-400/10"],
+  [class*="from-emerald-400/15"],
+  [class*="from-emerald-400/20"],
+  [class*="from-emerald-500/10"],
+  [class*="from-emerald-500/20"],
+  [class*="bg-emerald-400/10"],
+  [class*="bg-emerald-400/15"],
+  [class*="bg-emerald-400/20"],
+  [class*="bg-emerald-500/10"],
+  [class*="bg-emerald-500/20"]
+) {
+  background-color: var(--ilwir-card) !important;
+  color: var(--ilwir-text) !important;
+}
