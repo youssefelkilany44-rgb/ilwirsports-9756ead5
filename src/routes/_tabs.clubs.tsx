@@ -261,7 +261,7 @@ function ClubsPage() {
               <button
                 onClick={() => setSportId(null)}
                 className={
-                  "shrink-0 rounded-full px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] " +
+                  "inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-full px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] " +
                   (sportId === null
                     ? "bg-pearl text-onyx"
                     : "border border-gold/20 bg-card text-mist")
@@ -274,7 +274,7 @@ function ClubsPage() {
                   key={s.id}
                   onClick={() => setSportId(s.id === sportId ? null : s.id)}
                   className={
-                    "shrink-0 rounded-full px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] " +
+                    "inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-full px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] " +
                     (sportId === s.id
                       ? "bg-pearl text-onyx"
                       : "border border-gold/20 bg-card text-mist")
@@ -309,7 +309,7 @@ function ClubsPage() {
                     onClick={() => setDraftCity(cc === draftCity ? null : cc)}
                     aria-pressed={draftCity === cc}
                     className={
-                      "rounded-full px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] " +
+                      "inline-flex min-h-[44px] items-center justify-center rounded-full px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] " +
                       (draftCity === cc
                         ? "bg-pearl text-onyx"
                         : "border border-gold/20 text-mist")
@@ -324,7 +324,7 @@ function ClubsPage() {
                   setCity(draftCity);
                   setFiltersOpen(false);
                 }}
-                className="mt-3 inline-flex min-h-9 w-full items-center justify-center rounded-full bg-pearl px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx"
+                className="mt-3 inline-flex min-h-[44px] w-full items-center justify-center rounded-full bg-pearl px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx"
               >
                 {t("clubs.filters.apply")}
               </button>
@@ -380,7 +380,7 @@ function ClubsPage() {
               action={
                 <button
                   onClick={() => refetch()}
-                  className="inline-flex items-center rounded-full border border-gold/40 bg-gold/10 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-gold"
+                  className="inline-flex min-h-[44px] items-center rounded-full border border-gold/40 bg-gold/10 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-gold"
                 >
                   {t("common.tryAgain")}
                 </button>
@@ -401,7 +401,7 @@ function ClubsPage() {
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
               <Link
                 to="/clubs/new"
-                className="inline-flex min-h-9 items-center rounded-full border border-emerald-core/40 bg-emerald-core/10 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-emerald-glow"
+                className="inline-flex min-h-[44px] items-center rounded-full border border-emerald-core/40 bg-emerald-core/10 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-emerald-glow"
               >
                 {t("clubs.found")}
               </Link>
