@@ -28,7 +28,12 @@ import { createClubWizardSteps } from "@/components/clubs/club-wizard-steps";
 
 export const Route = createFileRoute("/clubs/new")({
   beforeLoad: () => requireAuthClient(),
-  head: () => ({ meta: [{ title: "Create Club — ILWIR" }] }),
+  head: () => ({
+    meta: [
+      { title: "Create Club — ILWIR" },
+      { name: "robots", content: "noindex,follow" },
+    ],
+  }),
   component: () => (
     <FeatureGate feature="clubs">
       <NewClubPage />
