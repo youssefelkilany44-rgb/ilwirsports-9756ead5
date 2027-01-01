@@ -14,6 +14,7 @@ import { guardClientOnlyShell } from "./lib/client-only-shell-guard";
 import { runWithRequestContext } from "./lib/worker-request-context.server";
 import { withProductHtmlCache } from "./lib/product-html-cache.server";
 import { brandedShortlinkRedirect } from "./lib/branded-shortlinks.server";
+import { duplicateLocaleRedirect } from "./lib/duplicate-locale-redirect";
 
 function decodeServerFnId(route: string): { file?: string; export?: string } | null {
   const m = route.match(/^\/_serverFn\/([A-Za-z0-9_-]+)/);
@@ -257,6 +258,10 @@ export default {
     // Branded short links (e.g. /25-duas): instant 302 before any SSR work.
     const shortlink = brandedShortlinkRedirect(request);
     if (shortlink) return shortlink;
+    // Duplicate leading locale prefixes (/en-my/en-my, /ms-my/ms-my/store):
+    // collapse to a single-locale 301 before any SSR work.
+    const localeRedirect = duplicateLocaleRedirect(request);
+    if (localeRedirect) return localeRedirect;
     // C-RECEIPT — bind this request's own `ctx.waitUntil` for the whole
     // invocation (including the retry and error paths below), so a caught
     // best-effort task such as the free-claim receipt can continue after the
