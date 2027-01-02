@@ -1639,6 +1639,17 @@ function ProductDetailForActor({ slug, source, mode, initialProduct, initialRail
             <span className="inline-block rounded-full bg-amber-400/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.28em] text-amber-300 ring-1 ring-amber-400/40">
               {t("store.pdp.edition")}
             </span>
+            {/* Issue #644 — visible Pre-order badge near the title, driven by the
+                real product.preorder availability field. Only pre-order products
+                get it; every other product renders exactly as before. */}
+            {isPreorder && (
+              <span
+                data-testid="pdp-preorder-badge"
+                className="inline-block rounded-full border border-emerald-core/40 bg-emerald-core/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow"
+              >
+                {t("store.hero.preorder")}
+              </span>
+            )}
             {/* CH1: honest, server-computed badges. Filter by admin-enabled types. */}
             {(() => {
               const raw = ((product as any).badges ?? []) as ProductBadge[];
