@@ -1792,6 +1792,7 @@ function SessionsList({
     // recovery actions. Loading/error/auth states above always win.
     if (
       radiusRecovery &&
+      radiusKm != null &&
       (onWidenRadius || onShowAllDistances) &&
       shouldOfferRadiusRecovery({
         radiusKm,
