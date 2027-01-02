@@ -1848,8 +1848,36 @@ export const listNearbySessions = createServerFn({ method: "POST" })
       const radiusRecovery = data.lat != null && data.lng != null
         ? summariseRadiusRecovery(items as Array<{ distance_km?: number | null }>, data.radius_km, truncated)
         : { beyondCount: null, complete: !truncated };
-      log("info", "ok", { rows: rows?.length ?? 0, returned: filtered.length, distanceApplied });
-      const payload = { items: filtered, nextCursor, radiusRecovery };
+      // 044 (issue #644) — tell the list whether ANY upcoming session exists
+      // site-wide. With zero upcoming sessions the old radius-recovery empty
+      // state still offered "Show all distances", which refetched and changed
+      // nothing. Only probe when the first page is empty, so the hot path pays
+      // nothing; the probe drops the visitor's sport/city/date/radius filters
+      // and applies the same visibility + account-kind rules.
+      let hasAnyUpcoming: boolean | null = visibleRows.length > 0 ? true : null;
+      if (hasAnyUpcoming === null && !data.cursor) {
+        try {
+          const probe = await supabase
+            .from("sessions")
+            .select("id,host_id,start_at,end_at,status,visibility,parent_session_id,recurrence_rule")
+            .gt("end_at", new Date().toISOString())
+            .neq("status", "cancelled")
+            .in("visibility", ["public", "club"])
+            .order("start_at", { ascending: true })
+            .limit(30);
+          if (!probe.error) {
+            let probeRows = singleVisibleSeriesOccurrence(probe.data ?? [], Date.now());
+            if (realHostIds) {
+              probeRows = probeRows.filter((r: any) => !!r.host_id && realHostIds.has(r.host_id));
+            }
+            hasAnyUpcoming = probeRows.length > 0;
+          }
+        } catch {
+          hasAnyUpcoming = null;
+        }
+      }
+      log("info", "ok", { rows: rows?.length ?? 0, returned: filtered.length, distanceApplied, hasAnyUpcoming });
+      const payload = { items: filtered, nextCursor, radiusRecovery, hasAnyUpcoming };
       return payload;
     } catch (err: any) {
       log("error", "unhandled", { message: err?.message ?? String(err), name: err?.name });

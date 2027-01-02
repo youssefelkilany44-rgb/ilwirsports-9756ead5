@@ -6,18 +6,16 @@ import { resolveProductMedia } from "@/lib/store/product-media-resolver";
 // Space Grotesk display + DM Sans body. Hero is admin-configurable via
 // store_homepage_sections (draft preview or explicitly released theme version);
 // without a configured hero, both surfaces fall back to the newest public drop.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { Search, ShoppingBag, Heart, ArrowRight, BookHeart, Crown, Zap, HandHeart, Users, Clock, Plus, Loader2, Package, PencilLine, Library } from "lucide-react";
 import { useCartCount } from "@/hooks/use-cart-count";
 import { SmartImage } from "@/components/SmartImage";
+import { LazyWhenVisible } from "@/components/LazyWhenVisible";
 import { WishlistButton } from "@/components/store/WishlistButton";
-import { CartDrawer } from "@/components/store/CartDrawer";
 import { StoreHeaderShortcuts } from "@/components/store/StoreHeaderShortcuts";
-import { PersonalMotivation } from "@/components/PersonalMotivation";
-import { SponsorDock } from "@/components/sponsors/SponsorDock";
 import { track } from "@/lib/analytics";
 import { useStorePresence } from "./useStorePresence";
 import { trackViewItemList, trackSelectItem } from "@/lib/commerce-events";
@@ -37,7 +35,6 @@ import { resolveQuantityBreaks } from "@/lib/store/quantity-breaks";
 import { kindDisplayLabel } from "@/lib/store/merchandising-presentation";
 import { categoryOf, getStorefrontFilterOptions, matchesStorefrontFilter, normalizeStorefrontFilterId, STOREFRONT_FILTER_GROUPS } from "@/lib/store-category";
 import { filterEnabledBadges, useBadgeDebug, useBadgeSettings } from "@/lib/store-badge-settings";
-import { StoreTeaser } from "./StoreTeaser";
 import { useI18n } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
 import { useFeatureFlag } from "@/lib/feature-flags";
@@ -45,6 +42,23 @@ import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { useAddToCartFlow } from "./useAddToCartFlow";
 import { ActiveOrderNudge } from "./ActiveOrderNudge";
 import { sortStorefrontDisplayItems, storefrontDropItems, type StorefrontSort } from "./storefront-discovery";
+
+// Issue #644 — /store first mobile load (~6s, 2.01 MB JS) was paying for the
+// cart drawer, rewards/motivation card, sponsor dock and low-stock teaser up
+// front although none of them is needed to paint the catalog. They are split
+// into their own chunks: the cart drawer loads on the first cart tap, the
+// below-the-fold widgets only when the browser is idle and the section nears
+// the viewport. Rendering happens client-side only, so SSR output is unchanged.
+const LazyCartDrawer = lazy(() =>
+  import("@/components/store/CartDrawer").then((m) => ({ default: m.CartDrawer })),
+);
+const LazyPersonalMotivation = lazy(() =>
+  import("@/components/PersonalMotivation").then((m) => ({ default: m.PersonalMotivation })),
+);
+const LazySponsorDock = lazy(() =>
+  import("@/components/sponsors/SponsorDock").then((m) => ({ default: m.SponsorDock })),
+);
+const LazyStoreTeaser = lazy(() => import("./StoreTeaser").then((m) => ({ default: m.StoreTeaser })));
 
 export interface StorefrontProps {
   source: StorefrontSource;
@@ -114,6 +128,8 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
   // of view so the bag (and its count) is always one tap away while browsing.
   const [showFloatingCart, setShowFloatingCart] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
+  // Mount the lazy cart drawer only after the first open so its chunk stays out of the first load.
+  const [cartMounted, setCartMounted] = useState(false);
   useEffect(() => {
     if (typeof window === "undefined") return;
     const onScroll = () => setShowFloatingCart(window.scrollY > 260);
@@ -386,7 +402,10 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
             userSignedIn={Boolean(user)}
             cartCount={cartCount}
             cartOpen={cartOpen}
-            onOpenCart={() => setCartOpen(true)}
+            onOpenCart={() => {
+              setCartMounted(true);
+              setCartOpen(true);
+            }}
             preview={isPreviewOrSandbox}
             enableMerchantLookup
             showFlyTarget={!showFloatingCart}
@@ -461,7 +480,11 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
         </div>
       </section>
 
-      <CartDrawer open={cartOpen} onOpenChange={setCartOpen} source={source} mode={mode} />
+      {cartMounted && (
+        <Suspense fallback={null}>
+          <LazyCartDrawer open={cartOpen} onOpenChange={setCartOpen} source={source} mode={mode} />
+        </Suspense>
+      )}
 
       {!isLoading && !isError && contentError && (
         <section
@@ -614,7 +637,11 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
       )}
 
       {!filtering && !isError && !isLoading && physical.length > 0 && purchasableCount <= 1 && (
-        <StoreTeaser />
+        <LazyWhenVisible minHeight={120}>
+          <Suspense fallback={null}>
+            <LazyStoreTeaser />
+          </Suspense>
+        </LazyWhenVisible>
       )}
 
       {/* COLLECTIONS GRID */}
@@ -664,10 +691,18 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
       )}
 
       {/* Rewards / motivation card sits BELOW the products, never above them. */}
-      <PersonalMotivation surface="store" className="mx-5 mt-8" />
+      <LazyWhenVisible minHeight={120}>
+        <Suspense fallback={null}>
+          <LazyPersonalMotivation surface="store" className="mx-5 mt-8" />
+        </Suspense>
+      </LazyWhenVisible>
 
       <div className="mt-8">
-        <SponsorDock />
+        <LazyWhenVisible minHeight={140}>
+          <Suspense fallback={null}>
+            <LazySponsorDock />
+          </Suspense>
+        </LazyWhenVisible>
       </div>
 
       {/* Floating cart — appears on scroll so the bag is always reachable while

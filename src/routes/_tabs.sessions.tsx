@@ -39,7 +39,7 @@ import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-c
 import { currentUserId } from "@/lib/current-user";
 import { useUserId } from "@/hooks/use-user-id";
 import { isActorChangedError, readForSessionActor } from "@/lib/session-query-actor";
-import { deriveMineList, deriveNearbyList } from "@/lib/sessions-list-derive";
+import { deriveMineList, deriveNearbyList, shouldOfferRadiusRecovery } from "@/lib/sessions-list-derive";
 import { nextSessionSeriesBoundary, singleVisibleSeriesOccurrence } from "@/lib/session-series-visibility";
 import {
   captureScrollAnchorId,
@@ -588,7 +588,24 @@ function SessionsPage() {
     },
     getNextPageParam: (last: any) => last?.nextCursor ?? undefined,
     enabled: viewerId !== undefined,
-    placeholderData: (prev, previousQuery) => previousQuery?.queryKey[1] === viewerId ? prev : undefined,
+    placeholderData: (prev, previousQuery) => {
+      const prevKey = previousQuery?.queryKey as any[] | undefined;
+      if (!prevKey || prevKey[1] !== viewerId) return undefined;
+      const prevFilters = (prevKey[2] ?? {}) as Record<string, any>;
+      // Issue #644 — never render stale rows from a different filter set while
+      // the new query is in flight, and never keep the old radius rows while
+      // "Show all distances" or a wider radius is being fetched: that stale
+      // empty board is what made the tap look like it did nothing. A
+      // same-filter, same-radius refetch still keeps its previous rows.
+      if (prevFilters.radiusKm !== radiusKm) return undefined;
+      if (prevFilters.ignoreRadius !== effectiveIgnoreRadius) return undefined;
+      if (prevFilters.sportId !== sportId) return undefined;
+      if (prevFilters.fee !== fee) return undefined;
+      if (prevFilters.when !== when) return undefined;
+      if (prevFilters.city !== city) return undefined;
+      if (prevFilters.query !== debouncedQuery) return undefined;
+      return prev;
+    },
     staleTime: 30_000,
   });
 
@@ -711,6 +728,11 @@ function SessionsPage() {
   const radiusBeyond = deferredIsMineTab
     ? null
     : ((data?.pages?.[0] as any)?.radiusRecovery?.beyondCount ?? null);
+  // Issue #644 — the server's site-wide probe (only sent when the first page
+  // is empty): false means there is nothing to widen to, so no widen button.
+  const hasAnyUpcoming = deferredIsMineTab
+    ? null
+    : (((data?.pages?.[0] as any)?.hasAnyUpcoming ?? null) as boolean | null);
   useEffect(() => {
     if (deferredIsMineTab || ignoreRadius) return;
     if (radiusChosenRef.current) return;
@@ -1142,15 +1164,17 @@ function SessionsPage() {
                 {t("sessions.useGps")}
               </button>
             )}
-            <button
-              type="button"
-              aria-pressed={effectiveIgnoreRadius}
-              disabled={origin.source === "unknown"}
-              onClick={() => setIgnoreRadius((v) => !v)}
-              className="min-h-11 rounded-full border border-border px-3 font-semibold text-pearl disabled:cursor-default disabled:opacity-70"
-            >
-              {origin.source === "unknown" ? t("sessions.filter.allAreas") : ignoreRadius ? t("sessions.filter.nearbyOnly") : t("sessions.filter.allSessions")}
-            </button>
+            {hasAnyUpcoming !== false && (
+              <button
+                type="button"
+                aria-pressed={effectiveIgnoreRadius}
+                disabled={origin.source === "unknown"}
+                onClick={() => setIgnoreRadius((v) => !v)}
+                className="min-h-11 rounded-full border border-border px-3 font-semibold text-pearl disabled:cursor-default disabled:opacity-70"
+              >
+                {origin.source === "unknown" ? t("sessions.filter.allAreas") : ignoreRadius ? t("sessions.filter.nearbyOnly") : t("sessions.filter.allSessions")}
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -1232,6 +1256,8 @@ function SessionsPage() {
             radiusRecovery={
               deferredIsMineTab ? null : ((data?.pages?.[0] as any)?.radiusRecovery ?? null)
             }
+            hasAnyUpcoming={hasAnyUpcoming}
+            ignoreRadius={effectiveIgnoreRadius}
             onWidenRadius={
               deferredIsMineTab
                 ? undefined
@@ -1535,6 +1561,8 @@ function SessionsList({
   radiusRecovery,
   onWidenRadius,
   onShowAllDistances,
+  hasAnyUpcoming,
+  ignoreRadius,
 }: {
   list: any[];
   rawCount: number;
@@ -1556,6 +1584,8 @@ function SessionsList({
   radiusRecovery?: { beyondCount: number | null; complete: boolean } | null;
   onWidenRadius?: () => void;
   onShowAllDistances?: () => void;
+  hasAnyUpcoming?: boolean | null;
+  ignoreRadius?: boolean;
 }) {
   const { t } = useI18n();
   const parentRef = useRef<HTMLDivElement | null>(null);
@@ -1760,7 +1790,17 @@ function SessionsList({
     // 021 FR-008 — an empty page inside a radius is not "no sessions". Say how
     // many are further away (only when that number is exact) and offer the two
     // recovery actions. Loading/error/auth states above always win.
-    if (radiusKm != null && (onWidenRadius || onShowAllDistances) && radiusRecovery) {
+    if (
+      radiusRecovery &&
+      radiusKm != null &&
+      (onWidenRadius || onShowAllDistances) &&
+      shouldOfferRadiusRecovery({
+        radiusKm,
+        ignoreRadius,
+        hasAnyUpcoming,
+        radiusRecovery,
+      })
+    ) {
       const beyond = radiusRecovery.beyondCount;
       const description = !radiusRecovery.complete || beyond == null
         ? t("sessions.empty.radius.beyondUnknown")
@@ -1803,6 +1843,39 @@ function SessionsList({
                     </button>
                   )}
                 </div>
+              </div>
+            }
+          />
+        </section>
+      );
+    }
+    // Issue #644 — zero upcoming sessions site-wide (the server probed when the
+    // first page was empty). Say so plainly, offer the actions that can change
+    // it, and never render the old widen / show-all buttons that refetched
+    // nothing. Loading, error, auth and filter states above always win.
+    if (hasAnyUpcoming === false) {
+      return (
+        <section
+          className="mt-6 px-5 pb-[calc(var(--bottom-nav-h)+var(--fab-clearance))]"
+          data-testid="sessions-empty-sitewide"
+          aria-live="polite"
+        >
+          <EmptyState
+            icon={CalendarOff}
+            title={t("sessions.empty.fallback.title")}
+            description={t("sessions.empty.fallback.desc")}
+            action={
+              <div className="flex flex-col items-center gap-3">
+                <HostSessionCta
+                  label={t("sessions.empty.fallback.cta")}
+                  headline={t("sessions.host.headline")}
+                />
+                <Link
+                  to="/clubs"
+                  className="inline-flex min-h-[44px] items-center rounded-full border border-border px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-foreground focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:outline-none"
+                >
+                  {t("tabs.clubs.label")}
+                </Link>
               </div>
             }
           />

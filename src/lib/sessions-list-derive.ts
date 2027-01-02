@@ -223,3 +223,25 @@ export function deriveMapMarkers<T = any>(list: readonly T[] | null | undefined)
       visibility: (s.visibility ?? "public") as string,
     }));
 }
+
+/**
+ * Whether the empty state should offer a radius-recovery action ("Widen" /
+ * "Show all distances"). Issue #644: never offer it when the server reports
+ * that no upcoming session exists site-wide, when the visitor already widened
+ * to all distances, or when the page is complete and proved nothing lies
+ * outside the radius — tapping it then looked dead because nothing could change.
+ */
+export function shouldOfferRadiusRecovery(opts: {
+  radiusKm?: number | null;
+  ignoreRadius?: boolean;
+  hasAnyUpcoming?: boolean | null;
+  radiusRecovery?: { beyondCount: number | null; complete: boolean } | null;
+}): boolean {
+  const { radiusKm, ignoreRadius, hasAnyUpcoming, radiusRecovery } = opts;
+  if (radiusKm == null || !Number.isFinite(radiusKm)) return false;
+  if (ignoreRadius) return false;
+  if (hasAnyUpcoming === false) return false;
+  if (!radiusRecovery) return false;
+  if (radiusRecovery.complete && radiusRecovery.beyondCount === 0) return false;
+  return true;
+}
